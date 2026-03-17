@@ -1,0 +1,258 @@
+{
+  "name": "n8n_diffs",
+  "nodes": [
+    {
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "devserver11",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "n8n_pr_review",
+          "mode": "name"
+        },
+        "events": [
+          "pull_request"
+        ],
+        "options": {}
+      },
+      "id": "37137a47-383b-4e5f-b8fd-377fd28d6e2d",
+      "name": "PR Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1168,
+        192
+      ],
+      "webhookId": "1ed5ee6f-aa24-43c1-9904-4239501c2479",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const action = $json.body.action;\nconst merged = $json.body.pull_request.merged;\n\nif ((action === 'opened' || action === 'synchronize') && merged === false) {\n  return [{ json: $json }];\n}\n\nreturn [];"
+      },
+      "id": "b856182d-ba53-42bc-8e80-1cabae9f89b0",
+      "name": "Gate: PR Action & Merge Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -944,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.body.pull_request.url + '/files?per_page=50' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "id": "1aee375a-f518-4524-a789-c37f18c33e7b",
+      "name": "Get PR Files",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -752,
+        192
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $('PR Trigger').first().json.body.pull_request;\n\nfunction detectLanguage(filename) {\n  if (filename.endsWith('.py')) return 'Python';\n  if (filename.endsWith('.js')) return 'JavaScript';\n  if (filename.endsWith('.ts')) return 'TypeScript';\n  if (filename.endsWith('.java')) return 'Java';\n  if (filename.endsWith('.go')) return 'Go';\n  if (filename.endsWith('.rb')) return 'Ruby';\n  if (filename.endsWith('.php')) return 'PHP';\n  if (filename.endsWith('.rs')) return 'Rust';\n  if (filename.endsWith('.cpp') || filename.endsWith('.c')) return 'C/C++';\n  return 'Unknown';\n}\n\nlet prompt = `You are a senior software engineer reviewing a pull request.\n\nPULL REQUEST CONTEXT\nTitle:\n${pr.title}\n\nDescription (author intent):\n${pr.body || 'No description provided.'}\n\nGLOBAL REVIEW RULES:\n- Review ONLY what is present in the diff\n- Apply BEST PRACTICES ONLY for the detected language\n- DO NOT apply rules from other languages\n- DO NOT guess missing context\n- If something is unclear, say so explicitly\n- If no issues are found in a file, clearly say: \"No issues found\"\n\nFILES CHANGED:\n`;\n\nfor (const f of $input.all()) {\n  const filename = f.json.filename;\n  const language = detectLanguage(filename);\n  const patch = f.json.patch || 'No diff available';\n\n  prompt += `\n----------------------------------------\nFile: ${filename}\nDetected Language: ${language}\n\nDiff:\n${patch}\n\nInstructions for this file:\n- Review ONLY this diff\n- Apply ${language}-specific best practices\n- Anchor feedback to the diff\n`;\n}\n\nreturn [{ json: { prompt } }];"
+      },
+      "id": "056262b5-c9c4-4f6a-a464-f6f25e3180a8",
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -544,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {}
+      },
+      "id": "25f55ac8-89ea-4877-b1a7-19f3225d4b60",
+      "name": "Code Review Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        -368,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "id": "16678e75-e1ac-4eab-9572-91c57410943d",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -368,
+        384
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "q4hHnGMIIHXZDQpI",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $('PR Trigger').first().json.body.pull_request;\n\nlet comment;\n\nif (typeof $json === 'string') comment = $json;\nelse if (typeof $json.output === 'string') comment = $json.output;\nelse if (typeof $json.text === 'string') comment = $json.text;\nelse comment = Object.values($json).join('\\n\\n');\n\ncomment = comment.replace(/\\\\n/g, '\\n');\n\nreturn [{ json: { repo: pr.base.repo.full_name, prNumber: pr.number, comment } }];"
+      },
+      "id": "69ef82dd-a072-4896-b03b-616756e428bc",
+      "name": "Prepare PR Comment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -144,
+        192
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ `https://api.github.com/repos/${$json.repo}/issues/${$json.prNumber}/comments` }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "body",
+              "value": "={{ $json.comment }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "86e8ff55-17c2-4be6-90b8-4a114e8e736b",
+      "name": "Post PR Comment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        32,
+        192
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "PR Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gate: PR Action & Merge Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: PR Action & Merge Check": {
+      "main": [
+        [
+          {
+            "node": "Get PR Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PR Files": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Review Agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare PR Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare PR Comment": {
+      "main": [
+        [
+          {
+            "node": "Post PR Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "a2ecd3f9-eba4-441e-a1f7-6519ff9da8d3",
+  "meta": {
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "jd1wvTXxjZcec6SKhgJz6",
+  "tags": []
+}

@@ -1,0 +1,259 @@
+{
+  "name": "working n8n",
+  "nodes": [
+    {
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "devserver11",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "n8n_pr_review",
+          "mode": "name"
+        },
+        "events": [
+          "pull_request"
+        ],
+        "options": {}
+      },
+      "id": "34cb905a-a0ca-424d-93c2-c2dd6fe99526",
+      "name": "PR Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        -800,
+        128
+      ],
+      "webhookId": "1ed5ee6f-aa24-43c1-9904-4239501c2479",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const action = $json.body.action;\nconst merged = $json.body.pull_request.merged;\n\n// Allow only PR opened or new commits\nif ((action === 'opened' || action === 'synchronize') && merged === false) {\n  return [{ json: $json }];\n}\n\n// Block everything else (merge, close, etc.)\nreturn [];"
+      },
+      "id": "2e1ba9c7-f15f-4745-8124-cc032ca260eb",
+      "name": "Gate: PR Action & Merge Check",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -576,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.body.pull_request.url + '/files?per_page=50' }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "id": "2cc478f4-b5b6-40a1-9a61-acc3e1a0fab1",
+      "name": "Get PR Files",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -384,
+        128
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let prompt = `You are a senior software engineer.\nReview the following pull request and provide:\n- Bugs\n- Improvements\n- Security issues\n- Best practices\n\n`;\n\nfor (const f of $input.all()) {\n  prompt += `File: ${f.json.filename}\n${f.json.patch || 'No diff available'}\n\n`;\n}\n\nreturn [{ json: { prompt } }];"
+      },
+      "id": "7d9d8628-96a8-4126-bf13-46281df40d54",
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -176,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {}
+      },
+      "id": "323f6195-1f63-4284-a83f-79172ebed687",
+      "name": "Code Review Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "id": "1985153a-892a-44ae-a459-3e6be66b6299",
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        0,
+        320
+      ],
+      "credentials": {
+        "groqApi": {
+          "id": "q4hHnGMIIHXZDQpI",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $('PR Trigger').first().json.body.pull_request;\n\nlet comment;\n\nif (typeof $json === 'string') {\n  comment = $json;\n} else if (typeof $json.output === 'string') {\n  comment = $json.output;\n} else if (typeof $json.text === 'string') {\n  comment = $json.text;\n} else {\n  comment = Object.values($json).join('\\n\\n');\n}\n\n// Normalize escaped newlines for GitHub markdown\ncomment = comment.replace(/\\\\n/g, '\\n');\n\nreturn [{\n  json: {\n    repo: pr.base.repo.full_name,\n    prNumber: pr.number,\n    comment\n  }\n}];"
+      },
+      "id": "7fcfb197-3557-40c5-b592-7db0189d33fc",
+      "name": "Prepare PR Comment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        128
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ `https://api.github.com/repos/${$json.repo}/issues/${$json.prNumber}/comments` }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "body",
+              "value": "={{ $json.comment }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b2abb023-435c-4f3f-ba63-190b49c5139a",
+      "name": "Post PR Comment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        400,
+        128
+      ],
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "PR Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gate: PR Action & Merge Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate: PR Action & Merge Check": {
+      "main": [
+        [
+          {
+            "node": "Get PR Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PR Files": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Review Agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare PR Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare PR Comment": {
+      "main": [
+        [
+          {
+            "node": "Post PR Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "7b5e9f3e-573f-471f-92a5-d9dc55d32472",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "UgHrXffKdoOZFJD4E-VEc",
+  "tags": []
+}

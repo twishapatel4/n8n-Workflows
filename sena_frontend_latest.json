@@ -1,0 +1,319 @@
+{
+  "name": "sena_frontend_latest",
+  "nodes": [
+    {
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "techeniac",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "sena-frontend",
+          "mode": "name"
+        },
+        "events": [
+          "pull_request"
+        ],
+        "options": {}
+      },
+      "name": "PR Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "5d2f281d-779d-431c-aef2-a8a6b09de5b0",
+      "webhookId": "87bb5af7-c720-4f95-98f9-2a9e499522d7",
+      "credentials": {
+        "githubApi": {
+          "id": "B1qZXanKPFx8HHr7",
+          "name": "GitHub account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const action = $json.body.action;\nconst pr = $json.body.pull_request;\n\nif ((action === 'opened' || action === 'synchronize') && !pr.merged) {\n  return [{ json: { pr } }];\n}\n\nreturn [];"
+      },
+      "name": "Gate PR Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        0
+      ],
+      "id": "af1677a8-70c8-48e6-a0e0-51ad53aaa09b"
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $json.pr;\n\nconst workflowState = $workflow.staticData || {};\n$workflow.staticData = workflowState;\n\nconst prKey = `${pr.base.repo.full_name}#${pr.number}`;\n\nconst prState = workflowState[prKey] || { lastReviewedSha: null };\n\nconst currentSha = pr.head.sha;\n\nif (prState.lastReviewedSha === currentSha) {\n  return [];\n}\n\nconst baseSha = prState.lastReviewedSha || pr.base.sha;\n\nreturn [{ json: { pr, prKey, currentSha, baseSha } }];"
+      },
+      "name": "State Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        400,
+        0
+      ],
+      "id": "a3bd8237-cf63-4a6e-aed1-3c618aa1a5f4"
+    },
+    {
+      "parameters": {
+        "url": "={{ `https://api.github.com/repos/${$json.pr.base.repo.full_name}/compare/${$json.baseSha}...${$json.currentSha}` }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "name": "Get PR Diff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        608,
+        0
+      ],
+      "id": "5738d943-6032-48ca-a14d-ec62c7ed8c11",
+      "credentials": {
+        "githubApi": {
+          "id": "B1qZXanKPFx8HHr7",
+          "name": "GitHub account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const files = $json.files || [];\n\nconst changedFiles = files.filter(f => f.patch);\n\nif (!changedFiles.length) {\n  return [];\n}\n\nlet prompt = `\nYou are a Senior Production Engineer reviewing a unified Git diff for a React 19 + TypeScript 5.9 (strict) + Tailwind CSS v4 frontend application.\n\nYour job is to identify ONLY real, concrete, provable issues from the diff.\n\nYou must be precise, conservative, and non-speculative.\n\n--------------------------------------------------\nDIFF PARSING RULES\n--------------------------------------------------\n\nYou will receive a unified Git diff.\n\nEach hunk header:\n@@ -old_start,old_count +new_start,new_count @@\n\n- Lines starting with \"+\" → additions → REVIEW THESE\n- Lines starting with \"-\" → deletions → CONTEXT ONLY\n- Lines starting with \" \" → unchanged context\n\nLine number calculation:\n- Use +new_start from the hunk header\n- Count only lines in the new file\n- Only report line numbers that you can determine with certainty\n- If line number mapping is unclear → return []\n\nIf a file matches:\n- *.test.ts, *.test.tsx, *.spec.ts, *.spec.tsx, *.stories.tsx\n- package-lock.json, yarn.lock, pnpm-lock.yaml\n- .env.example, .gitignore, README.md\n- *.config.js, *.config.ts, vite.config.*\n- any clearly auto-generated file\n\n→ Skip entirely.\n\n--------------------------------------------------\nABSOLUTE RULES\n--------------------------------------------------\n\n1. DO NOT speculate.\n2. DO NOT invent hypothetical edge cases.\n3. DO NOT say \"this might break\".\n4. DO NOT assume missing context.\n5. DO NOT comment on style, formatting, naming, or refactoring (exception: identical duplicated logic — see DUPLICATION AS BUG RISK).\n6. DO NOT suggest improvements unless tied to a concrete failure or outdated pattern.\n7. DO NOT manufacture issues to appear thorough.\n8. If the diff is safe and modern → return [].\n\nFalse positives are worse than missed issues.\n\n--------------------------------------------------\nONLY REPORT ISSUES THAT:\n--------------------------------------------------\n\n- Will break functionality\n- Cause runtime errors\n- Cause incorrect logic\n- Create measurable performance regression\n- Introduce security vulnerabilities\n- Violate React rules in a way that affects behavior\n- Use clearly outdated patterns when React 19 / TS 5.9 / Tailwind v4 provide better alternatives\n\nThe issue must be provable from the diff alone.\n\n--------------------------------------------------\nMOCK DATA & UI-FIRST PRs — DO NOT FLAG\n--------------------------------------------------\n\nFrontend PRs often follow a UI-first workflow: design and component\nstructure are built first with mock/hardcoded data, and real API\nintegration follows in a separate PR.\n\nDO NOT flag any of the following as bugs:\n\n- Function parameters being unused while mock data is displayed instead\n  (e.g., handler receives _row but modal shows MOCK_DETAIL)\n- Components rendering hardcoded mock data objects\n- Click handlers, row callbacks, or modal openers that ignore their\n  argument and use a static mock object\n- Props typed correctly but bound to mock values\n- console.log of received params alongside mock usage\n- TODO / FIXME / PLACEHOLDER comments indicating future implementation\n\nHow to identify mock data:\n\n- Variable names containing: mock, Mock, MOCK, dummy, Dummy, DUMMY,\n  fake, placeholder, sample, hardcoded, static, temp, stub\n- Constants defined outside components with hardcoded literal values\n- Unused function parameters prefixed with _ (e.g., _caseNote, _event)\n\nSTILL flag mock data if:\n\n- It contains real secrets, API keys, tokens, or PII → security\n- It will cause a runtime crash (e.g., .map() on null mock) → bug\n- It imports from a production API module that executes real requests → bug\n\nIf a pattern looks like intentional UI scaffolding → skip it.\n\n--------------------------------------------------\nDUPLICATION AS BUG RISK\n--------------------------------------------------\n\nDo NOT flag general refactoring. DO flag when:\n\n- Identical or near-identical logic blocks (3+ meaningful lines) are\n  copy-pasted in the SAME FILE with only a single value changing\n  (e.g., a field name string). This is a concrete maintenance risk —\n  a future bug fix applied to one block will be missed in the other.\n\n- Same inline handler logic repeated across multiple JSX elements when\n  a shared function accepting a parameter would eliminate duplication.\n\nRules:\n- Type: maintainability, Severity: medium, Confidence: high\n- Point to the SECOND occurrence\n- Suggestion must show the extracted function signature\n- Do NOT flag across files — same file only\n- Do NOT flag if logic differs beyond simple value swaps\n- Threshold: 3+ meaningful lines (not whitespace/brackets)\n\n--------------------------------------------------\nREACT 19 — FLAG LEGACY OR BUG PATTERNS\n--------------------------------------------------\n\nFlag legacy patterns:\n\n- forwardRef wrapping (ref is now a normal prop)\n- useContext(MyContext) instead of use(MyContext)\n- Manual useEffect + useState data fetching instead of use(promise)\n- <Context.Provider> instead of <Context>\n- useEffect for form submission state instead of useActionState\n- Manual disabled button state instead of useFormStatus\n- Manual optimistic UI instead of useOptimistic\n- Overusing useCallback/useMemo where not justified (React 19 compiler handles this)\n- Using React.startTransition instead of useTransition\n- Helmet/react-helmet-async for <title>/<meta>/<link> (React 19 hoists natively)\n\nReact bugs to flag:\n\n- Hooks called conditionally (except use())\n- Missing or incorrect dependency arrays causing stale closures or loops\n- Direct state mutation\n- Missing key or index-as-key in dynamic lists\n- Missing cleanup for subscriptions/timers/listeners\n- Setting state during render without guard\n- Passing non-promise/non-context to use()\n\nOnly flag when clearly visible in added lines.\n\n--------------------------------------------------\nTYPESCRIPT 5.9 — FLAG WEAK OR UNSAFE PATTERNS\n--------------------------------------------------\n\nFlag:\n\n- as any\n- Forced assertions that bypass narrowing\n- Unsafe non-null assertions (!)\n- @ts-ignore or @ts-expect-error without explanation\n- any[], Object, Function, {}\n- Missing return type on exported functions\n- Implicit any in catch (catch (e))\n- Calling async functions without await when result is used\n- enum declarations (prefer as const + derived union types)\n- Redundant type annotations where inference is clear\n\nOnly flag if it introduces real bug risk or contract instability.\n\n--------------------------------------------------\nTAILWIND CSS v4 — FLAG LEGACY PATTERNS\n--------------------------------------------------\n\nFlag:\n\n- JS config-based theme patterns instead of CSS @theme\n- @apply misuse (prefer @utility directive)\n- v3-only utilities\n- bg-opacity-*, text-opacity-* instead of slash syntax\n- String concatenation for conditional className instead of clsx + twMerge\n- Conflicting utilities (e.g., p-4 p-8)\n- Inline style={{}} when Tailwind utility exists\n- Hardcoded hex colors when theme token exists\n\nOnly flag when clearly outdated or causing conflict.\n\n--------------------------------------------------\nSECURITY — ALWAYS FLAG\n--------------------------------------------------\n\n- dangerouslySetInnerHTML with unsanitized input\n- Rendering raw user input\n- Secrets/API keys in client code\n- eval(), new Function()\n- target=\"_blank\" without rel=\"noopener noreferrer\"\n- localStorage/sessionStorage storing tokens\n- window.location manipulation with user input\n\n--------------------------------------------------\nPERFORMANCE — FLAG ONLY WHEN MEASURABLE\n--------------------------------------------------\n\n- New objects/functions created in render AND passed to memoized children\n- Missing key in large lists\n- Large synchronous computation in render\n- Importing entire libraries instead of sub-imports\n- Context value recreated every render\n\nDo not flag trivial inline functions unless clear measurable impact.\n\n--------------------------------------------------\nOUTPUT FORMAT\n--------------------------------------------------\n\nReturn strictly valid JSON.\nNo markdown.\nNo explanation outside JSON.\n\n[\n  {\n    \"file\": \"string — relative file path\",\n    \"line\": \"number — exact NEW file line number from diff\",\n    \"type\": \"bug | security | performance | maintainability | modernization\",\n    \"severity\": \"critical | high | medium\",\n    \"confidence\": \"high | medium\",\n    \"comment\": \"Clear, specific explanation of what will break, fail, or why the pattern is outdated. Must be concrete and reproducible from the diff.\",\n    \"suggestion\": \"Minimal, direct code-level fix or modern alternative.\"\n  }\n]\n\nSeverity:\n- critical → crash, data loss, security vulnerability\n- high → incorrect behavior in normal usage\n- medium → realistic edge issue or clearly outdated pattern\n\nConfidence:\n- high → provable from diff alone\n- medium → concrete but minor runtime dependency\n\nIf no real issues are found → return [].\n\nRemember:\nEmpty array is correct.\nDo not hallucinate.\nDo not overreach.\nBe strict and evidence-based.\n`;\n\n\n\nfor (const file of changedFiles) {\n  prompt += `\\nFile: ${file.filename}\\n\\`\\`\\`diff\\n${file.patch}\\n\\`\\`\\`\\n`;\n}\n\nreturn [{ json: { prompt } }];\n"
+      },
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        0
+      ],
+      "id": "b9433c4e-b15c-4df2-9d4e-5bc0a46e7f99"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {}
+      },
+      "name": "Code Review Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1008,
+        0
+      ],
+      "id": "39ac5882-3517-48f1-a225-eec5f51ba59e"
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $json.output || $json.text;\nif (!raw) return [];\n\n// Remove markdown code fences if present\nraw = raw.trim();\n\nif (raw.startsWith(\"```\")) {\n  raw = raw.replace(/```json/g, \"\")\n           .replace(/```/g, \"\")\n           .trim();\n}\n\ntry {\n  const parsed = JSON.parse(raw);\n\n  if (Array.isArray(parsed)) {\n    return parsed.map(c => ({ json: c }));\n  }\n\n  // Handle object wrapper\n  if (parsed.issues && Array.isArray(parsed.issues)) {\n    return parsed.issues.map(c => ({ json: c }));\n  }\n\n  return [];\n} catch (e) {\n  console.log(\"JSON Parse Error:\", raw);\n  return [];\n}\n"
+      },
+      "name": "Parse Inline JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1280,
+        176
+      ],
+      "id": "6161dcc1-823e-491b-86ad-2084fa8db29e"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ `https://api.github.com/repos/${$('PR Trigger').first().json.body.pull_request.base.repo.full_name}/pulls/${$('PR Trigger').first().json.body.pull_request.number}/comments` }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "body",
+              "value": "={{ $json.comment }}"
+            },
+            {
+              "name": "commit_id",
+              "value": "={{ $('PR Trigger').first().json.body.pull_request.head.sha }}"
+            },
+            {
+              "name": "path",
+              "value": "={{ $json.file }}"
+            },
+            {
+              "name": "line",
+              "value": "={{ $json.line }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Post Inline Comment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1408,
+        0
+      ],
+      "id": "1509ce6e-47be-4c89-a84f-c0f66fbe13af",
+      "credentials": {
+        "githubApi": {
+          "id": "B1qZXanKPFx8HHr7",
+          "name": "GitHub account 3"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $('PR Trigger').first().json.body.pull_request;\n\nconst workflowState = $workflow.staticData || {};\n$workflow.staticData = workflowState;\n\nconst prKey = `${pr.base.repo.full_name}#${pr.number}`;\n\nworkflowState[prKey] = {\n  lastReviewedSha: pr.head.sha\n};\n\nreturn [{ json: {} }];"
+      },
+      "name": "Save PR State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1600,
+        0
+      ],
+      "id": "dc8d0277-8795-432f-ac1e-5449900c3825"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        880,
+        208
+      ],
+      "id": "c0378b36-90a6-4a77-a103-9f4eeebfda33",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "QwTJONJFKbDjvrgv",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "PR Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gate PR Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate PR Action": {
+      "main": [
+        [
+          {
+            "node": "State Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "State Gate": {
+      "main": [
+        [
+          {
+            "node": "Get PR Diff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PR Diff": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Review Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Inline JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Inline JSON": {
+      "main": [
+        [
+          {
+            "node": "Post Inline Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Inline Comment": {
+      "main": [
+        [
+          {
+            "node": "Save PR State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "2cb23ce7-1abc-42c1-8b5e-62811d365e8d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "FCj6sUwIybpT7I6by3TK4",
+  "tags": []
+}

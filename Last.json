@@ -1,0 +1,386 @@
+{
+  "name": "Last",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "2d2daa7c-0702-410e-aa2f-c08a6546e061",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1920,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "1FIuvNr-9Iazy_roBs3Z4wQhDWuWbtRmQ"
+        },
+        "options": {}
+      },
+      "id": "91f5233d-55ea-4d15-a32e-7a99a9de7709",
+      "name": "Read Search Links CSV",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -1712,
+        144
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "lFAfYK6haIYHMZcC",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fileFormat": "csv",
+        "options": {}
+      },
+      "id": "d9a9c3a7-78a4-4315-a981-168f65bbb3a4",
+      "name": "Parse CSV",
+      "type": "n8n-nodes-base.spreadsheetFile",
+      "typeVersion": 2,
+      "position": [
+        -1504,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "agentId": "5325957306763296",
+        "jsonParameters": true,
+        "additionalFields": {
+          "argumentsJson": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "5be6737f-8033-49c4-9af8-c2eee3e96533",
+      "name": "Launch Agent",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        -944,
+        352
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "fLeuV4Cb7eHapfHb",
+          "name": "Phantombuster account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "unit": "minutes"
+      },
+      "id": "27691e71-508c-4c24-bf32-7b30e3c41b70",
+      "name": "Wait 1 Hour",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        -736,
+        352
+      ],
+      "webhookId": "f5c25625-1360-4cb8-b1d9-18ce2ea8aaf2"
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "5325957306763296",
+        "resolveData": false,
+        "additionalFields": {}
+      },
+      "id": "22fed6b2-7a3b-4e1c-a23b-5d62b6181b7e",
+      "name": "Get Output",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        -544,
+        352
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "fLeuV4Cb7eHapfHb",
+          "name": "Phantombuster account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "csvUrl",
+              "stringValue": "={{ ($json.output.match(/https:\\/\\/[^\\s]+result\\.csv/) || [null])[0] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "78393423-063c-40b8-8ca4-27fe1f23cd9d",
+      "name": "Extract CSV URL",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        -336,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.csvUrl }}",
+              "operation": "notEqual",
+              "value2": "null"
+            }
+          ]
+        }
+      },
+      "id": "509f5f91-3bb2-4b1b-a9bb-798256c412e8",
+      "name": "Has New Results?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        352
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.csvUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "f5a833d1-1545-414a-aa30-29f11c7414b1",
+      "name": "Download CSV",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        64,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "fileId": {
+          "__rl": true,
+          "value": "1iY1KkosfWg19SL5s2rme3iCmgaGnuqnHQpjyAvkYox4",
+          "mode": "id"
+        },
+        "changeFileContent": true,
+        "options": {}
+      },
+      "id": "d65dd924-9f91-44c2-9f2d-2abe10545d6a",
+      "name": "Upload To Drive",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        272,
+        240
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "lFAfYK6haIYHMZcC",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "8be67ecf-0dea-4a04-94d6-d477ecfa52b8",
+      "name": "Split Links",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        -1264,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n   \"category\": \"People\",\n\"search\": \"https://www.linkedin.com/search/results/content/?keywords=%22hiring%22%20AND%20(react%20OR%20mern%20OR%20nextjs%20OR%20nodejs)%20AND%20remote%20USA%09&origin=SWITCH_SEARCH_VERTICAL&sid=0*T\",\n  \"linkedInSearchUrl\":  \"{{ $json.searchUrl }}\",\n  \"numberOfResultsPerSearch\": 10,\n  \"numberOfResultsPerLaunch\": 10,\n  \"connectionDegreesToScrape\": [\n    \"2\",\n    \"3+\"\n  ],\n  \"enrichLeadsWithAdditionalInformation\": true,\n  \"userAgent\": \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36\",\n  \"identities\": [\n    {\n      \"identityId\": \"2403845987333577\",\n      \"sessionCookie\": \"AQEDAWCkcp4AVkznAAABnFCHUccAAAGcdJPVx00AEWn7ThS46N-rOUwLJlgtT5XFUuSzWANAOIXiUpWMKry8mPB7CYWMoZVYuKRWk2b8-76l8FH3Da8UaC26TKjAJF4UGR-5vPHiRw9nBLlxxUfD6XoM\",\n      \"userAgent\": \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36\"\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1136,
+        352
+      ],
+      "id": "e35df4ea-bca7-48f0-a6b8-a18d46fddbb8",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Read Search Links CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Search Links CSV": {
+      "main": [
+        [
+          {
+            "node": "Parse CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse CSV": {
+      "main": [
+        [
+          {
+            "node": "Split Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Launch Agent": {
+      "main": [
+        [
+          {
+            "node": "Wait 1 Hour",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 1 Hour": {
+      "main": [
+        [
+          {
+            "node": "Get Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Output": {
+      "main": [
+        [
+          {
+            "node": "Extract CSV URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract CSV URL": {
+      "main": [
+        [
+          {
+            "node": "Has New Results?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Results?": {
+      "main": [
+        [
+          {
+            "node": "Download CSV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CSV": {
+      "main": [
+        [
+          {
+            "node": "Upload To Drive",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload To Drive": {
+      "main": [
+        [
+          {
+            "node": "Wait 1 Hour",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Links": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Launch Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "574dff4e-d9bd-418c-b9fb-7f7dfe75f629",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "oqJfCfxCtPAlUUd5xiBaY",
+  "tags": []
+}

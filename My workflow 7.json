@@ -1,0 +1,625 @@
+{
+  "name": "My workflow 7",
+  "nodes": [
+    {
+      "parameters": {
+        "agentId": "5325957306763296",
+        "additionalFields": {
+          "argumentsUi": {
+            "argumentValues": [
+              {
+                "value": "=={{ JSON.parse($json.chatInput) }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "225c9322-7386-4443-83f4-863026503383",
+      "name": "Launch Agent1",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        -1152,
+        672
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "fLeuV4Cb7eHapfHb",
+          "name": "Phantombuster account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "8fb49f6b-7691-4b31-9e5f-df3766fc6f1e",
+      "name": "Wait 30s1",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        -960,
+        688
+      ],
+      "webhookId": "e4874648-f7e0-43b4-841d-e0759cb6e0e9"
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "5325957306763296",
+        "resolveData": false,
+        "additionalFields": {}
+      },
+      "id": "bbf21b59-70da-49a4-bc91-406fecabc3a3",
+      "name": "Get Output1",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        -752,
+        672
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "fLeuV4Cb7eHapfHb",
+          "name": "Phantombuster account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json[\"status\"] }}",
+              "value2": "finished"
+            }
+          ]
+        }
+      },
+      "id": "2e1f68a3-3f38-48fb-8291-d39163a4135b",
+      "name": "Is Finished?1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -560,
+        672
+      ]
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "output",
+              "stringValue": "={{ ($json.output.match(/https:\\/\\/[^\\s]+result\\.csv/) || [null])[0] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        -368,
+        512
+      ],
+      "id": "43f8e112-6aa2-4880-8941-0286bfdd3263",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.output }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "d3fd265e-063e-4760-add8-38a5ce782a2f",
+      "name": "Download CSV1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        48,
+        688
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.output }}",
+              "value2": "null"
+            }
+          ]
+        }
+      },
+      "id": "abcb47f6-4333-47fb-83ef-6c6cddcd10b1",
+      "name": "Has CSV URL?1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        512
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        288,
+        528
+      ],
+      "id": "827f9897-2bbb-493c-8899-cddb65c9022e",
+      "name": "No New Records1"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "fileId": {
+          "__rl": true,
+          "value": "13yXiwZbIokPighcX44MnAeA-SuznrRSC",
+          "mode": "id"
+        },
+        "changeFileContent": true,
+        "inputDataFieldName": "",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        256,
+        816
+      ],
+      "id": "3da2d997-470f-41f4-a61c-0718f8ee5c11",
+      "name": "Update file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "lFAfYK6haIYHMZcC",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -2208,
+        1552
+      ],
+      "id": "7f176651-a726-4d18-95b1-defb6ff4f195",
+      "name": "When chat message received",
+      "webhookId": "db88c957-0845-47c2-a4f0-b7eb8c2de3a6"
+    },
+    {
+      "parameters": {
+        "content": "Argument"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1520,
+        448
+      ],
+      "id": "3478644d-4c33-4ac6-bc1d-09cc27edaacb",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "agentId": "5325957306763296",
+        "jsonParameters": true,
+        "additionalFields": {
+          "argumentsJson": "={{ $json.chatInput }}"
+        }
+      },
+      "id": "9929ca95-0a29-4169-985c-919ba35b3dfa",
+      "name": "Launch Agent",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        -1856,
+        1408
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "fLeuV4Cb7eHapfHb",
+          "name": "Phantombuster account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "d434e8d9-7d6a-49d9-b45f-78d8f1e890c4",
+      "name": "Wait 30s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        -1664,
+        1424
+      ],
+      "webhookId": "e4874648-f7e0-43b4-841d-e0759cb6e0e9"
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "5325957306763296",
+        "resolveData": false,
+        "additionalFields": {}
+      },
+      "id": "3d3812b9-7f41-4b61-bad1-1b5405d54d88",
+      "name": "Get Output",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        -1456,
+        1408
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "fLeuV4Cb7eHapfHb",
+          "name": "Phantombuster account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json[\"status\"] }}",
+              "value2": "finished"
+            }
+          ]
+        }
+      },
+      "id": "db548c1f-d114-4849-8b52-7c2cedabff1e",
+      "name": "Is Finished?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -1264,
+        1408
+      ]
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "output",
+              "stringValue": "={{ ($json.output.match(/https:\\/\\/[^\\s]+result\\.csv/) || [null])[0] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        -1072,
+        1248
+      ],
+      "id": "a5264cf2-1242-4252-b7b3-1f60ddafd94c",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.output }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "8fa0f8eb-c5ca-42b3-9ecf-9b102a151f8a",
+      "name": "Download CSV",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -656,
+        1424
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.output }}",
+              "value2": "null"
+            }
+          ]
+        }
+      },
+      "id": "7fe8d21e-9e26-4bcc-962c-9f0f69b6fc10",
+      "name": "Has CSV URL?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -864,
+        1248
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        -416,
+        1264
+      ],
+      "id": "45bfdea9-4545-4545-9105-08fb9fc42c9b",
+      "name": "No New Records"
+    },
+    {
+      "parameters": {
+        "content": "JSON\n"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -2880,
+        1120
+      ],
+      "id": "74f755ef-528d-4a02-8339-761eafdd06cd",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "name": "jobs3",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "1g8vkOT3-iNIQW9VMN5-c76ogOTu4lFeP",
+          "mode": "list",
+          "cachedResultName": "PhantomBuster",
+          "cachedResultUrl": "https://drive.google.com/drive/folders/1g8vkOT3-iNIQW9VMN5-c76ogOTu4lFeP"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -448,
+        1552
+      ],
+      "id": "3f8456e1-dde8-4d03-81db-a43feecad9ee",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "lFAfYK6haIYHMZcC",
+          "name": "Google Drive account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Launch Agent1": {
+      "main": [
+        [
+          {
+            "node": "Wait 30s1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30s1": {
+      "main": [
+        [
+          {
+            "node": "Get Output1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Output1": {
+      "main": [
+        [
+          {
+            "node": "Is Finished?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Finished?1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 30s1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Has CSV URL?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CSV1": {
+      "main": [
+        [
+          {
+            "node": "Update file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has CSV URL?1": {
+      "main": [
+        [
+          {
+            "node": "No New Records1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download CSV1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Launch Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Launch Agent": {
+      "main": [
+        [
+          {
+            "node": "Wait 30s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30s": {
+      "main": [
+        [
+          {
+            "node": "Get Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Output": {
+      "main": [
+        [
+          {
+            "node": "Is Finished?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Finished?": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 30s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Has CSV URL?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CSV": {
+      "main": [
+        [
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has CSV URL?": {
+      "main": [
+        [
+          {
+            "node": "No New Records",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download CSV",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "d4aa7ae7-7cc8-49ed-94a6-1e26234bed63",
+  "meta": {
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "p4rqwkax6JzOb1CDqM5bZ",
+  "tags": []
+}

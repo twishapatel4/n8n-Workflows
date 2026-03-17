@@ -1,0 +1,327 @@
+{
+  "name": "My workflow 2",
+  "nodes": [
+    {
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "devserver11",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "n8n_pr_review",
+          "mode": "name"
+        },
+        "events": [
+          "pull_request"
+        ],
+        "options": {}
+      },
+      "name": "PR Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        -384
+      ],
+      "id": "ddf960fc-c982-4a29-b7f0-44c2afe337d1",
+      "webhookId": "45698a8c-7ed8-43ca-b9d8-04c1b243b5f2",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const action = $json.body.action;\nconst pr = $json.body.pull_request;\n\nif (!pr) return [];\n\nif ((action === 'opened' || action === 'synchronize') && !pr.merged) {\n  return [{ json: { pr } }];\n}\n\nreturn [];"
+      },
+      "name": "Gate PR Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1872,
+        -384
+      ],
+      "id": "53a63185-0f49-4507-b736-b08e103ff3e6"
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $json.pr;\n\nconst workflowState = $workflow.staticData || {};\n$workflow.staticData = workflowState;\n\nconst prKey = `${pr.base.repo.full_name}#${pr.number}`;\n\nconst prState = workflowState[prKey] || { lastReviewedSha: null };\n\nconst currentSha = pr.head.sha;\n\nif (prState.lastReviewedSha === currentSha) {\n  return [];\n}\n\nconst baseSha = prState.lastReviewedSha || pr.base.sha;\n\nreturn [{ json: { pr, prKey, currentSha, baseSha } }];"
+      },
+      "name": "State Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2064,
+        -384
+      ],
+      "id": "fc9fab79-ad08-43d1-bf6e-4d4dd7993a4d"
+    },
+    {
+      "parameters": {
+        "url": "={{ `https://api.github.com/repos/${$json.pr.base.repo.full_name}/compare/${$json.baseSha}...${$json.currentSha}` }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "name": "Get PR Diff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        2272,
+        -384
+      ],
+      "id": "02018592-bcde-4cb8-bef6-7448a154f39c",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const files = $json.files || [];\nconst changedFiles = files.filter(f => f.patch);\n\nif (!changedFiles.length) return [];\n\nlet prompt = `You are a senior engineer reviewing ONLY the following diff.\n\nSTRICT RULES:\n- Review ONLY added lines (+)\n- Do NOT mention unchanged code\n- Return ONLY valid JSON\n- No markdown\n- No explanation\n\nReturn array format:\n[\n  {\n    \"file\": \"string\",\n    \"line\": number,\n    \"type\": \"bug | improvement | security | best_practice\",\n    \"comment\": \"string\"\n  }\n]\n\nIf no issues return: []\n`;\n\nfor (const file of changedFiles) {\n  prompt += `\\nFile: ${file.filename}\\n\\`\\`\\`diff\\n${file.patch}\\n\\`\\`\\`\\n`;\n}\n\nreturn [{ json: { prompt } }];"
+      },
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2464,
+        -384
+      ],
+      "id": "eb35d3e8-f4cb-498d-925a-42d0aa6e6114"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {}
+      },
+      "name": "Code Review Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        2672,
+        -384
+      ],
+      "id": "10afc1c7-9115-4a89-b478-aab12a521b85"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        2672,
+        -192
+      ],
+      "id": "ea216433-5611-4a52-bfbd-957493843a2a",
+      "credentials": {
+        "groqApi": {
+          "id": "q4hHnGMIIHXZDQpI",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $json.output || $json.text;\nif (!raw) return [];\n\ntry {\n  const parsed = JSON.parse(raw);\n  if (!Array.isArray(parsed)) return [];\n  return [{ json: { comments: parsed } }];\n} catch (e) {\n  return [];\n}"
+      },
+      "name": "Parse Inline JSON",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2864,
+        -384
+      ],
+      "id": "a3440801-7e15-460b-baee-298b592ca8e7"
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $('State Gate').first().json.pr;\nconst comments = $json.comments || [];\n\nif (!comments.length) return [];\n\nreturn [{\n  json: {\n    owner: pr.base.repo.owner.login,\n    repo: pr.base.repo.name,\n    pull_number: pr.number,\n    commit_id: pr.head.sha,\n    comments: comments.map(c => ({\n      path: c.file,\n      line: c.line,\n      body: `[${c.type.toUpperCase()}]\\n${c.comment}`\n    }))\n  }\n}];"
+      },
+      "name": "Build Review Payload",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3072,
+        -384
+      ],
+      "id": "34b898d6-8c9d-4af8-b02a-924c7a7bd26f"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ `https://api.github.com/repos/${$json.owner}/${$json.repo}/pulls/${$json.pull_number}/reviews` }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "options": {}
+      },
+      "name": "Create Review",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        3264,
+        -384
+      ],
+      "id": "be237a60-7a36-489e-89cc-adab3321ab9d",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $('State Gate').first().json.pr;\n\nif (!pr) return [];\n\nconst workflowState = $workflow.staticData || {};\n$workflow.staticData = workflowState;\n\nconst prKey = `${pr.base.repo.full_name}#${pr.number}`;\n\nworkflowState[prKey] = {\n  lastReviewedSha: pr.head.sha\n};\n\nreturn [{ json: {} }];"
+      },
+      "name": "Save PR State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3472,
+        -384
+      ],
+      "id": "d99d8212-5ad4-476e-9a15-d09c0ec7d5aa"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "PR Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gate PR Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate PR Action": {
+      "main": [
+        [
+          {
+            "node": "State Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "State Gate": {
+      "main": [
+        [
+          {
+            "node": "Get PR Diff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PR Diff": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Review Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse Inline JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse Inline JSON": {
+      "main": [
+        [
+          {
+            "node": "Build Review Payload",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Review Payload": {
+      "main": [
+        [
+          {
+            "node": "Create Review",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Review": {
+      "main": [
+        [
+          {
+            "node": "Save PR State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "8efa0e81-5e23-45dd-b2ed-930619559220",
+  "meta": {
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "yFQvfH44Bz6KthTIivteL",
+  "tags": []
+}

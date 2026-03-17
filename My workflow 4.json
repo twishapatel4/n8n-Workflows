@@ -1,0 +1,321 @@
+{
+  "name": "My workflow 4",
+  "nodes": [
+    {
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "devserver11",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "n8n_pr_review",
+          "mode": "name"
+        },
+        "events": [
+          "pull_request"
+        ],
+        "options": {}
+      },
+      "name": "PR Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        528,
+        0
+      ],
+      "id": "2c914a73-7027-44d3-81a1-5edfbd91b6c9",
+      "webhookId": "87bb5af7-c720-4f95-98f9-2a9e499522d7",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const action = $json.body.action;\nconst pr = $json.body.pull_request;\n\nif ((action === 'opened' || action === 'synchronize') && !pr.merged) {\n  return [{ json: { pr } }];\n}\n\nreturn [];"
+      },
+      "name": "Gate PR Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        0
+      ],
+      "id": "a63f6e62-eb8f-41a8-b595-dd1d787fa7ca"
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $json.pr;\n\n// Corrected State Logic\nconst workflowState = $workflow.staticData || {};\nconst prKey = `${pr.base.repo.full_name}#${pr.number}`;\nconst prState = workflowState[prKey] || { lastReviewedSha: null };\nconst currentSha = pr.head.sha;\n\nif (prState.lastReviewedSha === currentSha) {\n  return [];\n}\n\nconst baseSha = prState.lastReviewedSha || pr.base.sha;\n\nreturn [{ json: { pr, prKey, currentSha, baseSha } }];"
+      },
+      "name": "State Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        976,
+        0
+      ],
+      "id": "064e60ef-4ede-4ae8-9805-af203ab0bc4b"
+    },
+    {
+      "parameters": {
+        "url": "={{ `https://api.github.com/repos/${$json.pr.base.repo.full_name}/compare/${$json.baseSha}...${$json.currentSha}` }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "name": "Get PR Diff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1200,
+        0
+      ],
+      "id": "d4269e79-0768-481c-9b63-05d04e961284",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const files = $json.files || [];\n\nconst changedFiles = files.filter(f => f.patch);\n\nif (!changedFiles.length) {\n  return [];\n}\n\nlet prompt = `\nYou are a Senior Production Engineer reviewing a Git diff.\n\nYour goal is to identify ONLY real, concrete issues that would:\n- Break functionality\n- Cause runtime errors\n- Cause incorrect logic\n- Create measurable performance issues\n- Introduce security vulnerabilities\n- Cause clear React misuse that affects behavior\n\nCRITICAL RULES:\n\n1. DO NOT speculate.\n   - Do not say \"this might cause issues\".\n   - Do not assume missing context.\n   - Only comment if the issue is provable from the diff itself.\n\n2. DO NOT invent edge cases.\n   - If a failure scenario cannot be clearly derived from the added code, ignore it.\n\n3. DO NOT comment on:\n   - Formatting / indentation\n   - Naming preferences\n   - Code style\n   - Missing comments\n   - Refactoring suggestions\n   - “Could be improved”\n   - Theoretical best practices\n\n4. ONLY report issues where:\n   - You can clearly explain what will break\n   - You can explain why it will break\n   - The failure is realistic and reproducible\n\n5. If the change is safe and functional, return:\n[]\n\n6. IMPORTANT:\n   - Focus ONLY on lines starting with \"+\"\n   - The line number must correspond to the NEW file line number from the diff hunk header\n   - Do not guess line numbers\n   - If unsure about line number mapping, return []\n\nReturn strictly valid JSON. No markdown. No explanation outside JSON.\n\nFormat:\n[\n  {\n    \"file\": \"filename\",\n    \"line\": number,\n    \"type\": \"bug | security | performance | maintainability\",\n    \"comment\": \"Clear technical explanation of what will break and why.\"\n  }\n]\n`;\n\n\nfor (const file of changedFiles) {\n  prompt += `\\nFile: ${file.filename}\\n\\`\\`\\`diff\\n${file.patch}\\n\\`\\`\\`\\n`;\n}\n\nreturn [{ json: { prompt } }];"
+      },
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        0
+      ],
+      "id": "cb86c904-8441-4af3-88ff-c4030aad7535"
+    },
+    {
+      "parameters": {
+        "text": "={{ $json.prompt }}",
+        "options": {}
+      },
+      "name": "Code Review Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1,
+      "position": [
+        1632,
+        0
+      ],
+      "id": "f72e6e55-97e3-441f-b8ea-8e1dd9ba8cf6"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1632,
+        224
+      ],
+      "id": "bbc84c8e-fb17-4ed6-9f0c-fca2c087dabe",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "QwTJONJFKbDjvrgv",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// THIS NODE FIXES THE 422 ERROR\n// It filters out any lines that are not valid in the GitHub Diff Patch\n\nconst agentOutput = $input.first().json.output;\nconst diffFiles = $('Get PR Diff').first().json.files;\n\nlet proposedComments = [];\ntry {\n    // Clean markdown if AI added it\n    const cleanJson = agentOutput.replace(/```json/g, '').replace(/```/g, '').trim();\n    proposedComments = JSON.parse(cleanJson);\n} catch (e) {\n    return [];\n}\n\nif (!Array.isArray(proposedComments)) return [];\n\nconst validComments = [];\n\nfor (const comment of proposedComments) {\n    const fileData = diffFiles.find(f => f.filename === comment.file);\n    \n    // If file isn't in diff or has no patch, skip\n    if (!fileData || !fileData.patch) continue;\n\n    const patch = fileData.patch;\n    const validLines = new Set();\n    let currentLine = 0;\n    \n    // Parse the patch to find valid 'Right Side' line numbers\n    const lines = patch.split('\\n');\n    for (const line of lines) {\n        if (line.startsWith('@@')) {\n            // Header format: @@ -old,ct +new,ct @@\n            const match = line.match(/\\+(\\d+)/);\n            if (match) currentLine = parseInt(match[1], 10);\n            continue;\n        }\n        \n        // Valid comment lines: Added (+) or Context (space)\n        // Deleted (-) lines are skipped for 'Right' side comments\n        if (line.startsWith('+') || line.startsWith(' ')) {\n            validLines.add(currentLine);\n            currentLine++;\n        }\n    }\n\n    if (validLines.has(comment.line)) {\n        validComments.push(comment);\n    }\n}\n\nreturn validComments.map(c => ({ json: c }));"
+      },
+      "name": "Parse & Validate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1888,
+        -192
+      ],
+      "id": "75e23f88-327c-4fc8-a228-5aa523d70579"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('PR Trigger').first().json.body.pull_request.url }}/comments",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "body",
+              "value": "={{ $json.comment }}"
+            },
+            {
+              "name": "commit_id",
+              "value": "={{ $('PR Trigger').first().json.body.pull_request.head.sha }}"
+            },
+            {
+              "name": "path",
+              "value": "={{ $json.file }}"
+            },
+            {
+              "name": "line",
+              "value": "={{ $json.line }}"
+            },
+            {
+              "name": "side",
+              "value": "RIGHT"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Post Inline Comment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        2080,
+        0
+      ],
+      "id": "663e22cc-0cc9-4c67-97bd-471365f58152",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $('PR Trigger').first().json.body.pull_request;\n\nconst workflowState = $workflow.staticData || {};\nconst prKey = `${pr.base.repo.full_name}#${pr.number}`;\n\nworkflowState[prKey] = {\n  lastReviewedSha: pr.head.sha\n};\n$workflow.staticData = workflowState;\n\nreturn [{ json: { success: true } }];"
+      },
+      "name": "Save PR State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2288,
+        0
+      ],
+      "id": "b0abfbd7-2e46-4522-ae0e-f85bd520e421"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "PR Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gate PR Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate PR Action": {
+      "main": [
+        [
+          {
+            "node": "State Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "State Gate": {
+      "main": [
+        [
+          {
+            "node": "Get PR Diff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PR Diff": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Review Agent": {
+      "main": [
+        [
+          {
+            "node": "Parse & Validate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse & Validate": {
+      "main": [
+        [
+          {
+            "node": "Post Inline Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post Inline Comment": {
+      "main": [
+        [
+          {
+            "node": "Save PR State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "7b12687f-9366-4edb-839a-a0b9066b01fa",
+  "meta": {
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "yWSuHS15ksYJV0Bj_DGiL",
+  "tags": []
+}

@@ -1,0 +1,323 @@
+{
+  "name": "PhantomBuster Stable Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "bd211f87-cc4c-4055-9168-81dc0280ba30",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1072,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "agentId": "5325957306763296",
+        "jsonParameters": true,
+        "additionalFields": {
+          "argumentsJson": "{\n\t\"category\": \"People\",\n\t\"connectionDegreesToScrape\": [\n\t\t\"2\",\n\t\t\"3+\"\n\t],\n\t\"numberOfLinesPerLaunch\": 10,\n\t\"numberOfResultsPerLaunch\": 1000,\n\t\"numberOfResultsPerSearch\": 1000,\n\t\"searchType\": \"linkedInSearchUrl\",\n\t\"userAgent\": \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36\",\n\t\"enrichLeadsWithAdditionalInformation\": true,\n\t\"linkedInSearchUrl\": \"https://www.linkedin.com/search/results/CONTENT/?keywords=mern%20stack%20jobs&origin=SWITCH_SEARCH_VERTICAL&sid=kP5\",\n\t\"identities\": [\n\t\t{\n\t\t\t\"identityId\": \"2403845987333577\",\n\t\t\t\"sessionCookie\": \"AQEDAWCkcp4AVkznAAABnFCHUccAAAGcdJPVx00AEWn7ThS46N-rOUwLJlgtT5XFUuSzWANAOIXiUpWMKry8mPB7CYWMoZVYuKRWk2b8-76l8FH3Da8UaC26TKjAJF4UGR-5vPHiRw9nBLlxxUfD6XoM\",\n\t\t\t\"userAgent\": \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36\"\n\t\t}\n\t]\n}"
+        }
+      },
+      "id": "d11f8b10-82de-4d2a-b220-a3d7101045aa",
+      "name": "Launch Agent",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        -864,
+        1024
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "fLeuV4Cb7eHapfHb",
+          "name": "Phantombuster account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "keepOnlySet": true,
+        "values": {
+          "number": [
+            {
+              "name": "retryCount"
+            },
+            {
+              "name": "maxRetries",
+              "value": 20
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "6e8c0eeb-86c4-406e-a2fd-b717a26e4a88",
+      "name": "Initialize Counter",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        -640,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "b490617a-7e1e-4649-8c09-d6914fd37d54",
+      "name": "Wait 30s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        -416,
+        1024
+      ],
+      "webhookId": "4fdde4a3-b682-402a-b958-d7ced3b907c6"
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "5325957306763296",
+        "additionalFields": {}
+      },
+      "id": "5395c6da-ad34-4911-8650-71773f0047e7",
+      "name": "Check Run Status",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        -192,
+        1024
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "fLeuV4Cb7eHapfHb",
+          "name": "Phantombuster account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "const currentRetry = items[0].json.retryCount || 0;\nconst maxRetries = items[0].json.maxRetries || 20;\nconst status = items[0].json.status;\n\nreturn items.map(item => ({\n  json: {\n    ...item.json,\n    retryCount: currentRetry + 1,\n    maxRetries: maxRetries,\n    status: status\n  }\n}));"
+      },
+      "id": "b1ced080-a965-4250-9a89-e97747fd5210",
+      "name": "Increment Counter",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        32,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.status }}",
+              "value2": "finished"
+            }
+          ]
+        }
+      },
+      "id": "44a5d0fb-3539-44fe-a0bf-5436e823be2d",
+      "name": "Is Finished?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        256,
+        1024
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.retryCount }}",
+              "operation": "smallerEqual",
+              "value2": "={{ $json.maxRetries }}"
+            }
+          ]
+        }
+      },
+      "id": "241fb85f-e5ac-4ac0-928d-37ab10955f4d",
+      "name": "Check Retry Limit",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        464,
+        1120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "5325957306763296",
+        "resolveData": false,
+        "additionalFields": {}
+      },
+      "id": "c0e87763-f13b-4c30-b07e-513d9f5fe690",
+      "name": "Get Launch Output",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        464,
+        912
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "fLeuV4Cb7eHapfHb",
+          "name": "Phantombuster account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.resultObjectUrl }}",
+        "options": {}
+      },
+      "id": "f35b46da-e47e-4569-8403-9451d4114500",
+      "name": "Download Scraped Data",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 1,
+      "position": [
+        688,
+        912
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "6f57c600-fa33-4931-9aa9-f6a46f21f1c8",
+      "name": "Stop On Error",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        688,
+        1216
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Launch Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Launch Agent": {
+      "main": [
+        [
+          {
+            "node": "Initialize Counter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Initialize Counter": {
+      "main": [
+        [
+          {
+            "node": "Wait 30s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30s": {
+      "main": [
+        [
+          {
+            "node": "Check Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Run Status": {
+      "main": [
+        [
+          {
+            "node": "Increment Counter",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Increment Counter": {
+      "main": [
+        [
+          {
+            "node": "Is Finished?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Finished?": {
+      "main": [
+        [
+          {
+            "node": "Get Launch Output",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Check Retry Limit",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Retry Limit": {
+      "main": [
+        [
+          {
+            "node": "Wait 30s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Launch Output": {
+      "main": [
+        [
+          {
+            "node": "Download Scraped Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "551620be-6ee4-4811-b47c-da6ca0443821",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "fbLSt6nFhdOUZf2Wj9ikC",
+  "tags": []
+}

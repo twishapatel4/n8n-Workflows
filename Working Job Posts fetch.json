@@ -1,0 +1,2033 @@
+{
+  "name": "Working Job Posts fetch",
+  "nodes": [
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "1HFmB7rDvaTg1F9VCcrbR5aZKbiZTQNdc2M-n0yFBdoI",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "=Sheet1",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -2048,
+        464
+      ],
+      "id": "86090f37-162b-4fab-9ead-2c4291be6227",
+      "name": "Get row(s) in sheet",
+      "credentials": {
+        "googleApi": {
+          "id": "Poo1WY4wkqln69xE",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "minutes"
+      },
+      "id": "43a6b65e-35d7-4603-b11d-f3d9a8188bae",
+      "name": "Wait For PB",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -960,
+        944
+      ],
+      "webhookId": "595ec4c6-eb7c-4497-8838-a42f988df1ff"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "dcaad8d6-3786-4ea3-8f5d-7ba29eef2c5e",
+      "name": "Aggregate",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        288,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// 1. Get existing data from Google Sheets (Input)\nconst existingData = $input.all().map(item => item.json);\n\n// 2. Get NEW data from the Aggregate node\nconst newData = $(\"Aggregate\").first().json.data || [];\n\n// 3. Define unique ID logic\nconst getID = (obj) => obj.profileUrl || obj.postUrl || obj.url;\n\n// 4. Set for comparison\nconst existingIds = new Set(existingData.map(item => getID(item)).filter(Boolean));\n\n// 5. Filter for new ones only\nconst uniqueNewData = newData.filter(item => {\n    const id = getID(item);\n    return id && !existingIds.has(id);\n});\n\n// 6. Return\nif (uniqueNewData.length === 0) return [];\nreturn uniqueNewData.map(row => ({ json: row }));"
+      },
+      "id": "197d8743-4e37-4a18-bb89-877407c58186",
+      "name": "Compare Logic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1136,
+        64
+      ]
+    },
+    {
+      "parameters": {
+        "unit": "minutes"
+      },
+      "id": "cc205dca-5141-4ec2-9a07-2793d5e76d5f",
+      "name": "Wait 5s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        2416,
+        832
+      ],
+      "webhookId": "d20d1346-42a4-4a5c-85bd-cfbf3f53909a"
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "1f8f06e5-2ac4-4c20-bf76-9ca7c7a99e69",
+      "name": "Split Links1",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        -1632,
+        752
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n\t\"category\": \"People\",\n\t\"connectionDegreesToScrape\": [\n\t\t\"2\",\n\t\t\"3+\"\n\t],\n\t\"numberOfLinesPerLaunch\": 10,\n\t\"numberOfResultsPerSearch\": 4,\n\t\"searchType\": \"linkedInSearchUrl\",\n\t\"enrichLeadsWithAdditionalInformation\": true,\n\t\"linkedInSearchUrl\": \"{{ $json.searchUrl }}\",\n\t\"identities\": [\n\t\t{\n\t\t\t\"identityId\": \"4976448996552092\",\n\t\t\t\"sessionCookie\": \"AQEDAUSyd2ACipAnAAABnGs7uuUAAAGcj0g-5U0ApIZDNrsHaddJcE3c5Tf5o5PfI0Wl4oumxAZAZtz_x7GEKtuYGOwALi0SaVH4UL0AU7Ys29jFCPp2-UZK4wBS_T_AaKOcRDCggavc891WkIcD6xh3\",\n\t\t\t\"userAgent\": \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36\"\n\t\t}\n\t],\n\t\"numberOfResultsPerLaunch\": 4,\n\t\"removeDuplicateProfiles\": true,\n\t\"watcherMode\": true\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1408,
+        944
+      ],
+      "id": "f51d2466-e0e5-4aa5-a263-54bdd515b112",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "agentId": "555309696425765",
+        "jsonParameters": true,
+        "additionalFields": {
+          "argumentsJson": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "0464a5b0-2c00-43c3-a977-9a0215e00208",
+      "name": "Launch Agent1",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        -1184,
+        944
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "mld9uPmh1sayp0HY",
+          "name": "Phantombuster account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "555309696425765",
+        "resolveData": false,
+        "additionalFields": {}
+      },
+      "id": "fc793730-d20c-46ec-957b-017607fcb0e5",
+      "name": "Get Output1",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        -768,
+        944
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "mld9uPmh1sayp0HY",
+          "name": "Phantombuster account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "csvUrl",
+              "stringValue": "={{ ($json.output.match(/https:\\/\\/[^\\s]+result\\.csv/) || [null])[0] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "1f4c0e24-5ccf-4aaf-a0bb-066f708e1260",
+      "name": "Extract CSV URL1",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        -560,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.csvUrl }}",
+              "operation": "notEqual",
+              "value2": "null"
+            }
+          ]
+        }
+      },
+      "id": "608f89e4-03f2-4d08-b1bd-3993f51bb7c3",
+      "name": "Has New Results?1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -368,
+        944
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.csvUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "63d6b796-57f2-4ca2-8c61-fa139dbc4895",
+      "name": "Download CSV1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -128,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "d795d604-0a30-4038-a29e-7a3ceaf5bb90",
+      "name": "Extract from File1",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        80,
+        848
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "11-Dlk23u4OD_mklTn5hUvr5MzA5ZqVsm0enOJu3POZI",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "8f8cb3c0-f254-4c9c-8790-a83fb470a772",
+      "name": "Get row(s) in sheet2",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        576,
+        64
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleApi": {
+          "id": "Poo1WY4wkqln69xE",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1EJMKokM03PqcAChmUYWjcjDS2F6N1qnboPeAhgpx1Dg",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "cc792f75-7147-4db1-b559-17a961bb8aa6",
+      "name": "Append row in sheet1",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2096,
+        576
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "Poo1WY4wkqln69xE",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        96,
+        2288
+      ],
+      "id": "7848688d-0acf-4f7e-a16d-6ab6658ec5be",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://nikola-unplaying-unrefreshingly.ngrok-free.dev/api/webhook/ln-jobs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {}
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "JSON",
+        "body": "={{ $json.data }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5632,
+        2624
+      ],
+      "id": "bbb939b3-9148-430c-a48d-04b7b819b2bf",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "I need to analyze the Google Sheet containing job listings and check whether each job matches specific filtering criteria (e.g., location, experience level, job type). Please add a new column named 'IsValidJob' to the sheet if it doesn't already exist. For each job listing:\n\nIf the job matches the criteria, mark it as 'Yes' under the 'IsValidJob' column.\n\nIf the job does not match the criteria, mark it as 'No' under the 'IsValidJob' column.\n\nEnsure that the column is created at the end of the existing columns if it does not already exist. The value 'Yes' should indicate the job matches the filtering conditions, while 'No' should indicate that it does not.\"\n\nYou have to return me back csv that contain isValidJob true or false for every raw",
+        "documentUrls": "https://docs.google.com/spreadsheets/d/11-Dlk23u4OD_mklTn5hUvr5MzA5ZqVsm0enOJu3POZI/edit?gid=0#gid=0",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        16,
+        96
+      ],
+      "id": "f312255b-0f63-475f-8f9c-fd9e79c4fe11",
+      "name": "Analyze document",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "8QWvZ4yunqdN5Fis",
+          "name": "LinkedIn Meet"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        1680,
+        192
+      ],
+      "id": "8bb1d6a4-0629-4efd-bde4-6ef0b173fe11",
+      "name": "Split New Jobs"
+    },
+    {
+      "parameters": {
+        "agentId": "421942602235940",
+        "jsonParameters": true,
+        "additionalFields": {
+          "argumentsJson": "={\n\t\"spreadsheetUrl\": \"{{ $json.data[0].jobUrl }}\",\n\t\"sessionCookie\": \"AQEDAUSyd2ACipAnAAABnGs7uuUAAAGcj0g-5U0ApIZDNrsHaddJcE3c5Tf5o5PfI0Wl4oumxAZAZtz_x7GEKtuYGOwALi0SaVH4UL0AU7Ys29jFCPp2-UZK4wBS_T_AaKOcRDCggavc891WkIcD6xh3\",\n\t\"userAgent\": \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36\"\n}"
+        }
+      },
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        992,
+        800
+      ],
+      "id": "35d2c939-2c8b-4e8f-a3fe-fb2e90c6b67d",
+      "name": "Launch Job Scraper",
+      "credentials": {
+        "phantombusterApi": {
+          "id": "mld9uPmh1sayp0HY",
+          "name": "Phantombuster account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1552,
+        784
+      ],
+      "id": "a7696d59-1679-4028-a282-a59b383212dc",
+      "name": "Wait for Job Scraper",
+      "webhookId": "29cb7dff-8f4c-428b-9154-7eed676af8d5"
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "421942602235940",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        1776,
+        784
+      ],
+      "id": "aa4609cd-f402-4f96-aa11-9213fefd6a5c",
+      "name": "Get Job Details",
+      "credentials": {
+        "phantombusterApi": {
+          "id": "mld9uPmh1sayp0HY",
+          "name": "Phantombuster account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        3184,
+        2624
+      ],
+      "id": "380614b9-c0e7-497b-a000-3fbed44a9828",
+      "name": "Split URLs"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "1HFmB7rDvaTg1F9VCcrbR5aZKbiZTQNdc2M-n0yFBdoI",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "=Sheet1",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        576,
+        2288
+      ],
+      "id": "02290b89-12ec-4814-8b4f-b84c8bca0a30",
+      "name": "Get row(s) in sheet1",
+      "credentials": {
+        "googleApi": {
+          "id": "Poo1WY4wkqln69xE",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "minutes"
+      },
+      "id": "e7565e80-2a8f-4137-8061-ddf42860e03b",
+      "name": "Wait For PB1",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1664,
+        2768
+      ],
+      "webhookId": "595ec4c6-eb7c-4497-8838-a42f988df1ff"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "0236770e-9c7a-4e77-be45-97e1919e127b",
+      "name": "Aggregate1",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        5328,
+        2368
+      ]
+    },
+    {
+      "parameters": {
+        "unit": "minutes"
+      },
+      "id": "870dee7e-7477-4c5f-9777-4bbbb74a873d",
+      "name": "Wait 5s1",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        6112,
+        3152
+      ],
+      "webhookId": "d20d1346-42a4-4a5c-85bd-cfbf3f53909a"
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "789e9417-5b59-44b9-b479-34d9c9ae1bd9",
+      "name": "Split Links",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        992,
+        2576
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n\t\"category\": \"People\",\n\t\"connectionDegreesToScrape\": [\n\t\t\"2\",\n\t\t\"3+\"\n\t],\n\t\"numberOfLinesPerLaunch\": 10,\n\t\"numberOfResultsPerLaunch\": 5,\n\t\"numberOfResultsPerSearch\": 5,\n\t\"searchType\": \"linkedInSearchUrl\",\n\t\"userAgent\": \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36\",\n\t\"enrichLeadsWithAdditionalInformation\": true,\n\t\"linkedInSearchUrl\": \"{{ $json.searchUrl }}\",\n\t\"identities\": [\n\t\t{\n\t\t\t\"identityId\": \"7875587843082847\",\n\t\t\t\"sessionCookie\": \"AQEDAWCkcp4AVkznAAABnFCHUccAAAGcmJ2CQE0AZhq-HpDaBZ1Hkye_-ciiJljL-6O1HdGlQ8ETrElNWNXZsCvOIYZpeN2k9vYf-0y8VmFtfM5rIjymNtsswGC2ADH2yaa9YCfl_KpZV7mXes8acZMx\",\n\t\t\t\"userAgent\": \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36\"\n\t\t}\n\t]\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1216,
+        2768
+      ],
+      "id": "356d2c30-f0c4-4447-888f-f1031fe279e6",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "agentId": "7386251286241184",
+        "jsonParameters": true,
+        "additionalFields": {
+          "argumentsJson": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "d129a2e1-1afe-4d32-b7bb-c5058598f27f",
+      "name": "Launch Agent",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        1440,
+        2768
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "G2MLQPDosbMg7PgD",
+          "name": "20 feb"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "7386251286241184",
+        "resolveData": false,
+        "additionalFields": {}
+      },
+      "id": "0ee27b9f-e886-4be5-b086-c2269b6d9bcf",
+      "name": "Get Output",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        1856,
+        2768
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "G2MLQPDosbMg7PgD",
+          "name": "20 feb"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "csvUrl",
+              "stringValue": "={{ ($json.output.match(/https:\\/\\/[^\\s]+result\\.csv/) || [null])[0] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e9f5ab2b-824e-4adc-b4fc-bfee60c4bb50",
+      "name": "Extract CSV URL",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        2064,
+        2768
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.csvUrl }}",
+              "operation": "notEqual",
+              "value2": "null"
+            }
+          ]
+        }
+      },
+      "id": "3ee6dee9-8b95-43b3-b16d-908157ccc3a9",
+      "name": "Has New Results?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        2256,
+        2768
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.csvUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "a75a5d0d-ea39-420c-868e-d063898c0f8d",
+      "name": "Download CSV",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        2496,
+        2672
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "c339cb04-381f-498c-85a9-8118ff996687",
+      "name": "Extract from File",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        2704,
+        2672
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1EJMKokM03PqcAChmUYWjcjDS2F6N1qnboPeAhgpx1Dg",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "JobUrl": "={{ $('Split URLs').item.json.jobUrl }}",
+            "companyName": "={{ $json.companyName }}",
+            "companyUrl": "={{ $json.companyUrl }}",
+            "companyLogoUrl": "={{ $json.companyLogoUrl }}",
+            "companyDescription": "={{ $json.companyDescription }}",
+            "jobTitle": "={{ $json.jobTitle }}",
+            "jobLocation": "={{ $json.jobLocation }}",
+            "postedAt": "={{ $json.postedAt }}",
+            "applyUrl": "={{ $json.applyUrl }}",
+            "applicantsCount": "={{ $json.applicantsCount }}",
+            "jobIndustries": "={{ $json.jobIndustries }}",
+            "jobDescription": "={{ $json.jobDescription }}",
+            "query": "={{ $json.query }}",
+            "timeStamp": "={{ $json.timeStamp }}",
+            "jobId": "={{ $json.jobId }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "companyName",
+              "displayName": "companyName",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "companyUrl",
+              "displayName": "companyUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "companyLogoUrl",
+              "displayName": "companyLogoUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "companyDescription",
+              "displayName": "companyDescription",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "jobTitle",
+              "displayName": "jobTitle",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "jobLocation",
+              "displayName": "jobLocation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "postedAt",
+              "displayName": "postedAt",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "applyUrl",
+              "displayName": "applyUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "applicantsCount",
+              "displayName": "applicantsCount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "jobIndustries",
+              "displayName": "jobIndustries",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "jobDescription",
+              "displayName": "jobDescription",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "query",
+              "displayName": "query",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "timeStamp",
+              "displayName": "timeStamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "jobId",
+              "displayName": "jobId",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "JobUrl",
+              "displayName": "JobUrl",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "89b9f7f4-234f-4061-8e48-27db4c81b782",
+      "name": "Append row in sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        6464,
+        2880
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "Poo1WY4wkqln69xE",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "agentId": "1283417943398860",
+        "jsonParameters": true,
+        "additionalFields": {
+          "argumentsJson": "={\n\t\"spreadsheetUrl\": \"{{ $json.jobUrl }}\",\n\t\"sessionCookie\": \"AQEDAUSyd2ACipAnAAA\",\n\t\"sessionCookie\": \"AQEDAWCkcp4AVkznAAABnFCHUccAAAGcmJ2CQE0AZhq-HpDaBZ1Hkye_-ciiJljL-6O1HdGlQ8ETrElNWNXZsCvOIYZpeN2k9vYf-0y8VmFtfM5rIjymNtsswGC2ADH2yaa9YCfl_KpZV7mXes8acZMx\",\n\t\"userAgent\": \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36\"\n}"
+        }
+      },
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        3424,
+        2624
+      ],
+      "id": "48ad984d-d244-4643-9799-f0db58239226",
+      "name": "Launch Job Scraper1",
+      "credentials": {
+        "phantombusterApi": {
+          "id": "G2MLQPDosbMg7PgD",
+          "name": "20 feb"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3680,
+        2624
+      ],
+      "id": "3cf41ff9-cdf3-44fd-b5be-d877e60aedb0",
+      "name": "Wait for Job Scraper1",
+      "webhookId": "29cb7dff-8f4c-428b-9154-7eed676af8d5"
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "1283417943398860",
+        "resolveData": false,
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        3936,
+        2624
+      ],
+      "id": "eb733e1f-99d3-434b-9623-a1232d266b83",
+      "name": "Get Job Details1",
+      "credentials": {
+        "phantombusterApi": {
+          "id": "G2MLQPDosbMg7PgD",
+          "name": "20 feb"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.csvUrl }}",
+              "operation": "notEqual",
+              "value2": "null"
+            }
+          ]
+        }
+      },
+      "id": "67196848-ed46-4f84-bfb1-96ff19787ded",
+      "name": "Has New Results?2",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        4464,
+        2608
+      ]
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "csvUrl",
+              "stringValue": "={{ ($json.output.match(/https:\\/\\/[^\\s]+result\\.csv/) || [null])[0] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "33d6bfdd-b66b-4273-83b4-d3c514d1547e",
+      "name": "Extract CSV URL2",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        4208,
+        2608
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.csvUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "b6f2a255-605b-4779-88fa-57018e41a4c0",
+      "name": "Download CSV2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        4832,
+        2640
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "ab393a32-2d74-478e-a9c0-3088344d7506",
+      "name": "Extract from File2",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        5168,
+        2640
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "1HFmB7rDvaTg1F9VCcrbR5aZKbiZTQNdc2M-n0yFBdoI",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "=Sheet1",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        4704,
+        5152
+      ],
+      "id": "8c4f0333-6699-46e7-ba22-72317a1d092b",
+      "name": "Get row(s) in sheet3",
+      "credentials": {
+        "googleApi": {
+          "id": "Poo1WY4wkqln69xE",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 1,
+        "unit": "minutes"
+      },
+      "id": "cb3bc243-b68e-4313-b547-a3d7f65e5340",
+      "name": "Wait For PB2",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5792,
+        5632
+      ],
+      "webhookId": "595ec4c6-eb7c-4497-8838-a42f988df1ff"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {}
+      },
+      "id": "4f15b92c-b7f8-499c-8c77-6b57fb989605",
+      "name": "Aggregate2",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        7040,
+        5536
+      ]
+    },
+    {
+      "parameters": {
+        "unit": "minutes"
+      },
+      "id": "50e22e84-3512-4048-9cab-5640ad9292d2",
+      "name": "Wait 5s2",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [
+        9168,
+        5520
+      ],
+      "webhookId": "d20d1346-42a4-4a5c-85bd-cfbf3f53909a"
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "8358ee51-2b8e-4289-bf27-93ef4dbfd62e",
+      "name": "Split Links2",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        5120,
+        5440
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n\t\"category\": \"People\",\n\t\"connectionDegreesToScrape\": [\n\t\t\"2\",\n\t\t\"3+\"\n\t],\n\t\"numberOfLinesPerLaunch\": 10,\n\t\"numberOfResultsPerSearch\": 4,\n\t\"searchType\": \"linkedInSearchUrl\",\n\t\"enrichLeadsWithAdditionalInformation\": true,\n\t\"linkedInSearchUrl\": \"{{ $json.searchUrl }}\",\n\t\"identities\": [\n\t\t{\n\t\t\t\"identityId\": \"4976448996552092\",\n\t\t\t\"sessionCookie\": \"AQEDAUSyd2ACipAnAAABnGs7uuUAAAGcj0g-5U0ApIZDNrsHaddJcE3c5Tf5o5PfI0Wl4oumxAZAZtz_x7GEKtuYGOwALi0SaVH4UL0AU7Ys29jFCPp2-UZK4wBS_T_AaKOcRDCggavc891WkIcD6xh3\",\n\t\t\t\"userAgent\": \"Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36\"\n\t\t}\n\t],\n\t\"numberOfResultsPerLaunch\": 4,\n\t\"removeDuplicateProfiles\": true,\n\t\"watcherMode\": true\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        5344,
+        5632
+      ],
+      "id": "8b7c0a48-d1e3-4731-bba7-cf27312ffbfb",
+      "name": "Edit Fields2"
+    },
+    {
+      "parameters": {
+        "agentId": "555309696425765",
+        "jsonParameters": true,
+        "additionalFields": {
+          "argumentsJson": "={{ JSON.stringify($json) }}"
+        }
+      },
+      "id": "b6c169ed-1372-4825-8ed7-6bdc67d9bedc",
+      "name": "Launch Agent2",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        5568,
+        5632
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "mld9uPmh1sayp0HY",
+          "name": "Phantombuster account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "555309696425765",
+        "resolveData": false,
+        "additionalFields": {}
+      },
+      "id": "3f4281c3-580f-4bda-90bd-14240785a3d9",
+      "name": "Get Output2",
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        5984,
+        5632
+      ],
+      "credentials": {
+        "phantombusterApi": {
+          "id": "mld9uPmh1sayp0HY",
+          "name": "Phantombuster account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fields": {
+          "values": [
+            {
+              "name": "csvUrl",
+              "stringValue": "={{ ($json.output.match(/https:\\/\\/[^\\s]+result\\.csv/) || [null])[0] }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "b9e1bd1b-a739-4a1a-a573-9f4b2554067f",
+      "name": "Extract CSV URL3",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [
+        6192,
+        5632
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.csvUrl }}",
+              "operation": "notEqual",
+              "value2": "null"
+            }
+          ]
+        }
+      },
+      "id": "b9e1ea5c-2da9-478c-bd84-94131abb91b1",
+      "name": "Has New Results?3",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        6384,
+        5632
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.csvUrl }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          }
+        }
+      },
+      "id": "c6ba62c8-996e-4747-ab86-8ed9e0d8370d",
+      "name": "Download CSV3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        6624,
+        5536
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "cd29e9c8-651f-4ee9-b6f3-75d79ff54046",
+      "name": "Extract from File3",
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1,
+      "position": [
+        6832,
+        5536
+      ]
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1EJMKokM03PqcAChmUYWjcjDS2F6N1qnboPeAhgpx1Dg",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "sheet1",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "864ee83f-8e99-4e80-ad7e-079ca9ad8fa8",
+      "name": "Append row in sheet2",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        8864,
+        5472
+      ],
+      "credentials": {
+        "googleApi": {
+          "id": "Poo1WY4wkqln69xE",
+          "name": "Google Service Account account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 1,
+      "position": [
+        7312,
+        5488
+      ],
+      "id": "6dbf1677-9460-44a4-851f-b35ab198e684",
+      "name": "Split URLs1"
+    },
+    {
+      "parameters": {
+        "agentId": "421942602235940",
+        "jsonParameters": true,
+        "additionalFields": {
+          "argumentsJson": "={\n\t\"spreadsheetUrl\": \"{{ $json.postUrl }}\"\n}"
+        }
+      },
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        7552,
+        5488
+      ],
+      "id": "f7bbffb6-4c05-4df7-8f67-86cbff27b5d6",
+      "name": "Launch Job Scraper2",
+      "credentials": {
+        "phantombusterApi": {
+          "id": "mld9uPmh1sayp0HY",
+          "name": "Phantombuster account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        7808,
+        5488
+      ],
+      "id": "58c83cbc-4202-4346-a6cc-c355553d929d",
+      "name": "Wait for Job Scraper2",
+      "webhookId": "29cb7dff-8f4c-428b-9154-7eed676af8d5"
+    },
+    {
+      "parameters": {
+        "operation": "getOutput",
+        "agentId": "421942602235940",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.phantombuster",
+      "typeVersion": 1,
+      "position": [
+        8064,
+        5488
+      ],
+      "id": "24c06436-3f1b-4279-a64d-63274f7de497",
+      "name": "Get Job Details2",
+      "credentials": {
+        "phantombusterApi": {
+          "id": "mld9uPmh1sayp0HY",
+          "name": "Phantombuster account 3"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Get row(s) in sheet": {
+      "main": [
+        [
+          {
+            "node": "Split Links1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait For PB": {
+      "main": [
+        [
+          {
+            "node": "Get Output1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate": {
+      "main": [
+        [
+          {
+            "node": "Launch Job Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare Logic": {
+      "main": [
+        []
+      ]
+    },
+    "Wait 5s": {
+      "main": [
+        [
+          {
+            "node": "Split Links1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Links1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields1": {
+      "main": [
+        [
+          {
+            "node": "Launch Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Launch Agent1": {
+      "main": [
+        [
+          {
+            "node": "Wait For PB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Output1": {
+      "main": [
+        [
+          {
+            "node": "Extract CSV URL1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract CSV URL1": {
+      "main": [
+        [
+          {
+            "node": "Has New Results?1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Results?1": {
+      "main": [
+        [
+          {
+            "node": "Download CSV1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Links1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CSV1": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Aggregate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet2": {
+      "main": [
+        []
+      ]
+    },
+    "Append row in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Wait 5s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Get row(s) in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split New Jobs": {
+      "main": [
+        []
+      ]
+    },
+    "Launch Job Scraper": {
+      "main": [
+        [
+          {
+            "node": "Wait for Job Scraper",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Job Scraper": {
+      "main": [
+        [
+          {
+            "node": "Get Job Details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Details": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split URLs": {
+      "main": [
+        [
+          {
+            "node": "Launch Job Scraper1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet1": {
+      "main": [
+        [
+          {
+            "node": "Split Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait For PB1": {
+      "main": [
+        [
+          {
+            "node": "Get Output",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5s1": {
+      "main": [
+        [
+          {
+            "node": "Split Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Links": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Launch Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Launch Agent": {
+      "main": [
+        [
+          {
+            "node": "Wait For PB1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Output": {
+      "main": [
+        [
+          {
+            "node": "Extract CSV URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract CSV URL": {
+      "main": [
+        [
+          {
+            "node": "Has New Results?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Results?": {
+      "main": [
+        [
+          {
+            "node": "Download CSV",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Links",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CSV": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Split URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Split URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Launch Job Scraper1": {
+      "main": [
+        [
+          {
+            "node": "Wait for Job Scraper1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Job Scraper1": {
+      "main": [
+        [
+          {
+            "node": "Get Job Details1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Details1": {
+      "main": [
+        [
+          {
+            "node": "Extract CSV URL2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract CSV URL2": {
+      "main": [
+        [
+          {
+            "node": "Has New Results?2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Results?2": {
+      "main": [
+        [
+          {
+            "node": "Download CSV2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CSV2": {
+      "main": [
+        [
+          {
+            "node": "Extract from File2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File2": {
+      "main": [
+        [
+          {
+            "node": "Aggregate1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get row(s) in sheet3": {
+      "main": [
+        [
+          {
+            "node": "Split Links2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait For PB2": {
+      "main": [
+        [
+          {
+            "node": "Get Output2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate2": {
+      "main": [
+        [
+          {
+            "node": "Split URLs1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 5s2": {
+      "main": [
+        [
+          {
+            "node": "Split Links2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Links2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields2": {
+      "main": [
+        [
+          {
+            "node": "Launch Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Launch Agent2": {
+      "main": [
+        [
+          {
+            "node": "Wait For PB2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Output2": {
+      "main": [
+        [
+          {
+            "node": "Extract CSV URL3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract CSV URL3": {
+      "main": [
+        [
+          {
+            "node": "Has New Results?3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has New Results?3": {
+      "main": [
+        [
+          {
+            "node": "Download CSV3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Split Links2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download CSV3": {
+      "main": [
+        [
+          {
+            "node": "Extract from File3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File3": {
+      "main": [
+        [
+          {
+            "node": "Aggregate2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet2": {
+      "main": [
+        [
+          {
+            "node": "Split URLs1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split URLs1": {
+      "main": [
+        [
+          {
+            "node": "Launch Job Scraper2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Launch Job Scraper2": {
+      "main": [
+        [
+          {
+            "node": "Wait for Job Scraper2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for Job Scraper2": {
+      "main": [
+        [
+          {
+            "node": "Get Job Details2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Job Details2": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "820a107c-52e3-4770-972f-0d34eae9e0ed",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "oImnsklgmtpif04iXlhqK",
+  "tags": []
+}

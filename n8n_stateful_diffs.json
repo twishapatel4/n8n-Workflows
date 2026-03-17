@@ -1,0 +1,306 @@
+{
+  "name": "n8n_stateful_diffs",
+  "nodes": [
+    {
+      "parameters": {
+        "owner": {
+          "__rl": true,
+          "value": "devserver11",
+          "mode": "name"
+        },
+        "repository": {
+          "__rl": true,
+          "value": "n8n_pr_review",
+          "mode": "name"
+        },
+        "events": [
+          "pull_request"
+        ],
+        "options": {}
+      },
+      "name": "PR Trigger",
+      "type": "n8n-nodes-base.githubTrigger",
+      "typeVersion": 1,
+      "position": [
+        480,
+        -224
+      ],
+      "id": "ccd7e918-52ab-4804-90da-4376cf7bdb95",
+      "webhookId": "b9feac36-7251-40a6-ac21-079e5552b72f",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const action = $json.body.action;\nconst pr = $json.body.pull_request;\n\nif ((action === 'opened' || action === 'synchronize') && pr.merged === false) {\n  return [{ json: { pr } }];\n}\n\nreturn [];"
+      },
+      "name": "Gate PR Action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        736,
+        -224
+      ],
+      "id": "08b92ef7-89b7-4f79-b454-3ed614946908"
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $('PR Trigger').first().json.body.pull_request;\n\nconst workflowState = $workflow.staticData || {};\n$workflow.staticData = workflowState;\n\nconst prKey = `${pr.base.repo.full_name}#${pr.number}`;\n\nconst prState = workflowState[prKey] || { lastReviewedSha: null };\n\nconst currentSha = pr.head.sha;\n\nif (prState.lastReviewedSha === currentSha) {\n  return [];\n}\n\nconst baseSha = prState.lastReviewedSha || pr.base.sha;\n\nreturn [{\n  json: {\n    pr,\n    prKey,\n    currentSha,\n    baseSha\n  }\n}];"
+      },
+      "name": "State Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        992,
+        -224
+      ],
+      "id": "bdeb1a89-18fe-4156-8f00-2ddd30006627"
+    },
+    {
+      "parameters": {
+        "url": "={{ `https://api.github.com/repos/${$json.pr.base.repo.full_name}/compare/${$json.baseSha}...${$json.currentSha}` }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "options": {}
+      },
+      "name": "Get PR Diff",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        1232,
+        -224
+      ],
+      "id": "15a297af-50bf-4862-ad33-50807b5c2372",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const files = $json.files || [];\n\nif (!files.length) {\n  return [{ json: { prompt: \"No new changes detected.\" } }];\n}\n\nconst changedFiles = files.filter(f => f.patch);\n\nif (!changedFiles.length) {\n  return [{ json: { prompt: \"No code changes to review.\" } }];\n}\n\nlet prompt = `You are a senior software engineer performing an incremental pull request review.\\n\\nSTRICT RULES:\\n- Review ONLY the diff provided\\n- Do NOT comment on unchanged code\\n- Do NOT repeat old feedback\\n- If no new issues exist, explicitly say: \\\"No new issues introduced.\\\"\\n\\nProvide sections:\\n- Bugs\\n- Improvements\\n- Security issues\\n- Best practices\\n\\n`;\n\nfor (const file of changedFiles) {\n  prompt += `\\nFile: ${file.filename}\\n\\`\\`\\`diff\\n${file.patch}\\n\\`\\`\\`\\n`;\n}\n\nreturn [{ json: { prompt } }];"
+      },
+      "name": "Build Prompt",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1488,
+        -224
+      ],
+      "id": "f163a698-9c4d-446b-8791-133b95793440"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.prompt }}",
+        "options": {}
+      },
+      "name": "Code Review Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3,
+      "position": [
+        1744,
+        -224
+      ],
+      "id": "c384c49e-3c49-4ca8-a9c6-0f8bc8f30180"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "name": "Groq Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1744,
+        0
+      ],
+      "id": "e9771e6b-0207-4d24-a2dc-af72a3ec55de",
+      "credentials": {
+        "groqApi": {
+          "id": "q4hHnGMIIHXZDQpI",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $('PR Trigger').first().json.body.pull_request;\n\nlet comment = $json.output || $json.text || JSON.stringify($json, null, 2);\ncomment = comment.replace(/\\\\n/g, '\\n');\n\nreturn [{ json: { repo: pr.base.repo.full_name, prNumber: pr.number, comment } }];"
+      },
+      "name": "Prepare PR Comment",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1984,
+        -224
+      ],
+      "id": "b9b647d3-c84b-4b55-8273-77cbd114c5de"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ `https://api.github.com/repos/${$json.repo}/issues/${$json.prNumber}/comments` }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "body",
+              "value": "={{ $json.comment }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Post PR Comment",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        2240,
+        -224
+      ],
+      "id": "c055befa-2046-484b-a64d-fb57bbbe0414",
+      "credentials": {
+        "githubApi": {
+          "id": "e2zbQsKhLsdq1nCG",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const pr = $('PR Trigger').first().json.body.pull_request;\n\nconst workflowState = $workflow.staticData || {};\n$workflow.staticData = workflowState;\n\nconst prKey = `${pr.base.repo.full_name}#${pr.number}`;\n\nworkflowState[prKey] = {\n  lastReviewedSha: pr.head.sha\n};\n\nreturn [{ json: {} }];"
+      },
+      "name": "Save PR State",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        -224
+      ],
+      "id": "d2a545a7-8c85-45c8-92ab-c45254b10ddd"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "PR Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gate PR Action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate PR Action": {
+      "main": [
+        [
+          {
+            "node": "State Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "State Gate": {
+      "main": [
+        [
+          {
+            "node": "Get PR Diff",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get PR Diff": {
+      "main": [
+        [
+          {
+            "node": "Build Prompt",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Prompt": {
+      "main": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code Review Agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare PR Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Code Review Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare PR Comment": {
+      "main": [
+        [
+          {
+            "node": "Post PR Comment",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Post PR Comment": {
+      "main": [
+        [
+          {
+            "node": "Save PR State",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "60b66490-5156-426e-aecf-293fa87877de",
+  "meta": {
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "Pf5PPTgYvwylOJkyYIWRO",
+  "tags": []
+}

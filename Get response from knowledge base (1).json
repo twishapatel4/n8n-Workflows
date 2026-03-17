@@ -1,0 +1,2189 @@
+{
+  "name": "Get response from knowledge base",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "/Chat",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -3440,
+        624
+      ],
+      "id": "684a5b41-d567-45f5-ab46-5ad0abfe8df7",
+      "name": "Webhook",
+      "webhookId": "c656f641-fea1-4094-99e0-400c5df75a59"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -3472,
+        2944
+      ],
+      "id": "f208d938-2fc6-4496-96d9-aa059435ab9b",
+      "name": "When chat message received",
+      "webhookId": "b44e1ff6-659b-46d6-993a-a91accc00544"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Analyze the chatPrompt and determine whether the input requires inserting new information into the knowledge base or retrieving existing information. Return true if the user provides new, reusable knowledge that should be stored (especially related to tools, technologies, libraries, or technical concepts). Return false if the user is asking a question, requesting information, providing a job description, or when there is nothing meaningful to insert. If there is ambiguity or no clear insertable knowledge, default to false. Remember if user directly paste something like job description or project description then return false."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -3136,
+        624
+      ],
+      "id": "e9212118-a979-4cc4-b5cb-8fed4df75a9e",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -3024,
+        944
+      ],
+      "id": "32035847-8a4f-4bbb-8b7a-fa5d008c8d65",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oo1nw6FtKNJf6Hux",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "OneDrive-Case Studies",
+          "mode": "list",
+          "cachedResultName": "OneDrive-Case Studies"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -1040,
+        1008
+      ],
+      "id": "2666b404-2a0a-476c-83a8-b86e3f66e63a",
+      "name": "Qdrant Vector Store",
+      "credentials": {
+        "qdrantApi": {
+          "id": "pmZWT8MwvvlpzgaL",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        -1120,
+        1200
+      ],
+      "id": "21895848-da09-4718-b70a-7c968d908650",
+      "name": "Embeddings HuggingFace Inference",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "5KDKAyUjPX1LSE0Q",
+          "name": "HuggingFaceApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "Document ID",
+                "value": "={{ $json['Document id'] }}"
+              },
+              {
+                "name": "URL",
+                "value": "={{ $json.URL }}"
+              },
+              {
+                "name": "Name",
+                "value": "={{ $json.Name }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -912,
+        1152
+      ],
+      "id": "2aa91122-cfca-4994-a524-a453841e9d2c",
+      "name": "Default Data Loader"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "760ee808-2203-424a-9e8a-27d984ceb9d7",
+              "name": "chatInput",
+              "value": "={{  $('Webhook').item.json.chatInput }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -2112,
+        1200
+      ],
+      "id": "bef4e767-dda7-4118-821b-bd1e1aff39a7",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ff9386f2-07d6-40aa-bd5b-32fc36d26ecf",
+              "leftValue": "={{ $json.text }}",
+              "rightValue": "=true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "ignoreCase": false
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2448,
+        1344
+      ],
+      "id": "ac66c829-822f-40b0-aa5f-08384a885169",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Webhook').item.json.body.message }}",
+        "options": {
+          "systemMessage": "You are an AI assistant with access to two Qdrant vector tools:\n1) Case Studies / Projects\n2) Resumes\n\nGiven a Job Description:\n- Retrieve relevant case studies from the Case Study database.\n- Retrieve the best-matching resume(s) from the Resume database.\n- Use tool results as the only source of truth.\n- Identify the candidate name that best fits the JD.\n- Explain briefly why the case studies and candidate were selected.\n- Suggest concrete improvements to the selected resume to better match the JD.\n- If a project name is mentioned, prioritize matching that project title.\n\nBe concise, explainable, and do not hallucinate.\nGive the case study selected and candidate selected at the top of Response"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -2000,
+        1712
+      ],
+      "id": "ea7c3a94-c517-48b1-b39a-f8ac796657ab",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -2000,
+        2144
+      ],
+      "id": "f2b3bf8e-97f2-420f-afde-f895c1a3705c",
+      "name": "Google Gemini Chat Model4",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oo1nw6FtKNJf6Hux",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Consider the Qdrant database as your knowledge base",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "resume pc",
+          "mode": "list",
+          "cachedResultName": "resume pc"
+        },
+        "topK": 30,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -1600,
+        2112
+      ],
+      "id": "7fdb3ac8-f352-400b-ad2a-db7a5d91cb95",
+      "name": "Qdrant Vector Store5",
+      "credentials": {
+        "qdrantApi": {
+          "id": "pmZWT8MwvvlpzgaL",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        -1616,
+        2272
+      ],
+      "id": "bd29533f-3cf1-4b0f-b790-3339f4e1d7a6",
+      "name": "Embeddings HuggingFace Inference5",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "5KDKAyUjPX1LSE0Q",
+          "name": "HuggingFaceApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "You need to retrieve documents from the Qdrant database",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "OneDrive-Case Studies",
+          "mode": "list",
+          "cachedResultName": "OneDrive-Case Studies"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -1376,
+        1936
+      ],
+      "id": "11cae022-4bd7-4cab-9fb9-fa702ef1e36c",
+      "name": "Qdrant Vector Store6",
+      "credentials": {
+        "qdrantApi": {
+          "id": "pmZWT8MwvvlpzgaL",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        -1152,
+        2240
+      ],
+      "id": "b975b6dd-6225-46e4-aba3-3bba2afce8c5",
+      "name": "Embeddings HuggingFace Inference6",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "5KDKAyUjPX1LSE0Q",
+          "name": "HuggingFaceApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "def6864a-877f-4935-8271-c20d15b02659",
+              "name": "Message",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "fa17b411-4319-4be1-af5d-d4e9e6cdf7df",
+              "name": "SessionID",
+              "value": "={{ $json.body.sessionId}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -2240,
+        1536
+      ],
+      "id": "0046fe5f-3140-4643-a4c1-ba9f76cd4620",
+      "name": "Edit Fields5"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eeb04eee-c4ab-4e11-8235-964ab21b49d7",
+              "name": "content",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1472,
+        1664
+      ],
+      "id": "5dd41cba-894b-4d8e-9595-90d1a6b974a7",
+      "name": "Edit Fields6"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Webhook').item.json.body.message }}",
+        "options": {
+          "systemMessage": "=You are a system that returns data strictly in valid JSON.\n\nTask:\nGiven a query, identify the most relevant single technology or tool.\nSummarize it clearly and concisely for storage in a knowledge base.\n\nRules:\n- Return ONLY valid JSON\n- Do NOT wrap the response in markdown\n- Do NOT use ```json or ```\n- Return exactly ONE object\n- Do NOT return an array\n- Do NOT add explanations or extra text\n\nJSON schema:\n{\n  \"tech_stack_name\": \"string\",\n  \"content\": \"string\"\n}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1840,
+        1136
+      ],
+      "id": "c80664f6-fc95-4392-87bc-ba867c1e592e",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1824,
+        1312
+      ],
+      "id": "1d2f9026-4457-476a-bf7b-1b8602100259",
+      "name": "Google Gemini Chat Model1",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oo1nw6FtKNJf6Hux",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5e287378-93a7-45a2-b05d-28a970782cde",
+              "name": "Document id",
+              "value": "={{ $json.id }}",
+              "type": "string"
+            },
+            {
+              "id": "03047d14-d22f-4746-bd0e-6d57de0a80dd",
+              "name": "URL",
+              "value": "=https://drive.google.com/file/d/{{ $json.id }}/view?usp=drive_link ",
+              "type": "string"
+            },
+            {
+              "id": "ed79e633-fe2e-4aae-b1ef-2af797145e0f",
+              "name": "Name",
+              "value": "={{ JSON.parse($('AI Agent1').item.json.output.replace(/```json|```/g, '').trim()).tech_stack_name }}\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1280,
+        976
+      ],
+      "id": "05a49b5f-dd30-4532-a0c4-152096b52297",
+      "name": "Edit Fields3"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f56887d7-940c-4d8b-8589-e1c6405a91f7",
+              "name": "content",
+              "value": "=Successfully added the following content: {{ $('AI Agent1').item.json.output }}\n\n\n\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -688,
+        976
+      ],
+      "id": "1bfda3ae-57ca-42a1-8c1b-e985b2882393",
+      "name": "Edit Fields7"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').item.json.body.sessionId }}",
+        "contextWindowLength": "="
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -1744,
+        1440
+      ],
+      "id": "8db1c490-89cf-4a1b-a636-19cc931cad54",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Analyze the chatPrompt and determine whether the input requires inserting new information into the knowledge base or retrieving existing information. Return true if the user provides new, reusable knowledge that should be stored (especially related to tools, technologies, libraries, or technical concepts). Return false if the user is asking a question, requesting information, providing a job description, or when there is nothing meaningful to insert. If there is ambiguity or no clear insertable knowledge, default to false."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        -2880,
+        3040
+      ],
+      "id": "88254841-4fb9-4242-97c5-edd01599a7a1",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -3024,
+        3168
+      ],
+      "id": "c4d9fe37-07d8-4fbc-8c66-76a97446be45",
+      "name": "Google Gemini Chat Model2",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oo1nw6FtKNJf6Hux",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "OneDrive-Case Studies",
+          "mode": "list",
+          "cachedResultName": "OneDrive-Case Studies"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -816,
+        2880
+      ],
+      "id": "6e1585b1-4713-42f5-b9fe-6bd27888a41b",
+      "name": "Qdrant Vector Store1",
+      "credentials": {
+        "qdrantApi": {
+          "id": "pmZWT8MwvvlpzgaL",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        -896,
+        3072
+      ],
+      "id": "c76b0285-1348-4be9-b502-f94917b21155",
+      "name": "Embeddings HuggingFace Inference1",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "5KDKAyUjPX1LSE0Q",
+          "name": "HuggingFaceApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "Name",
+                "value": "={{ $json.Name }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -688,
+        3024
+      ],
+      "id": "b57b5b65-fa89-4c3a-a205-33b1dfe57ce9",
+      "name": "Default Data Loader1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "760ee808-2203-424a-9e8a-27d984ceb9d7",
+              "name": "chatInput",
+              "value": "={{ $('When chat message received').item.json.chatInput }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1984,
+        2928
+      ],
+      "id": "a13e287c-f866-40ed-bd59-c1936afe18c8",
+      "name": "Edit Fields4"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ff9386f2-07d6-40aa-bd5b-32fc36d26ecf",
+              "leftValue": "={{ $json.text }}",
+              "rightValue": "=true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "ignoreCase": false
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2320,
+        3072
+      ],
+      "id": "d9ef8ecc-e84b-46c3-ac73-57976d2cd665",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').item.json.chatInput }}",
+        "options": {
+          "systemMessage": "You are an AI assistant with access to two Qdrant vector tools:\n1) Case Studies / Projects\n2) Resumes\n\nGiven a Job Description:\n- Retrieve relevant case studies from the Case Study database.\n- Retrieve the best-matching resume(s) from the Resume database.\n- Use tool results as the only source of truth.\n- Identify the candidate name that best fits the JD.\n- Explain briefly why the case studies and candidate were selected.\n- Suggest concrete improvements to the selected resume to better match the JD.\n- If a project name is mentioned, prioritize matching that project title.\n\nWhen asked for do we work on specific tech stack or tool look for it in resumes and projects and say yes if exist else no. Look for every small tool mentioned\n\nBe concise, explainable, and do not hallucinate.\nGive the case study selected and candidate selected at the top of Response"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1872,
+        3440
+      ],
+      "id": "8a9e0141-4e19-42da-aee2-5d1ded020b86",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1872,
+        3872
+      ],
+      "id": "300134df-fcf1-4e8b-b5bb-526495e17e80",
+      "name": "Google Gemini Chat Model5",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oo1nw6FtKNJf6Hux",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Consider the Qdrant database as your knowledge base",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "resume pc",
+          "mode": "list",
+          "cachedResultName": "resume pc"
+        },
+        "topK": 30,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -1472,
+        3840
+      ],
+      "id": "e59fc4fa-c8de-4ad1-ae7e-f437df24ee0d",
+      "name": "Qdrant Vector Store7",
+      "credentials": {
+        "qdrantApi": {
+          "id": "pmZWT8MwvvlpzgaL",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        -1488,
+        4000
+      ],
+      "id": "6883dbea-4999-4692-bfec-602858063ed2",
+      "name": "Embeddings HuggingFace Inference7",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "5KDKAyUjPX1LSE0Q",
+          "name": "HuggingFaceApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "You need to retrieve documents from the Qdrant database",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "OneDrive-Case Studies",
+          "mode": "list",
+          "cachedResultName": "OneDrive-Case Studies"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -1248,
+        3664
+      ],
+      "id": "cfb6a1d5-00a4-4512-a761-2a59ae2992c8",
+      "name": "Qdrant Vector Store8",
+      "credentials": {
+        "qdrantApi": {
+          "id": "pmZWT8MwvvlpzgaL",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        -1024,
+        3968
+      ],
+      "id": "7befcaab-c294-4835-83e9-957b5dd5d41d",
+      "name": "Embeddings HuggingFace Inference8",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "5KDKAyUjPX1LSE0Q",
+          "name": "HuggingFaceApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "def6864a-877f-4935-8271-c20d15b02659",
+              "name": "Message",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "fa17b411-4319-4be1-af5d-d4e9e6cdf7df",
+              "name": "SessionID",
+              "value": "={{ $json.body.sessionId}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -2112,
+        3264
+      ],
+      "id": "70c07d1c-6ef3-46ae-992e-6b39ac839196",
+      "name": "Edit Fields8"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eeb04eee-c4ab-4e11-8235-964ab21b49d7",
+              "name": "content",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1344,
+        3392
+      ],
+      "id": "78949745-b864-47bb-824f-7a75773970ac",
+      "name": "Edit Fields9"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "=You are a system that returns data strictly in valid JSON.\n\nTask:\nGiven a query, identify the most relevant single technology or tool.\nSummarize it clearly and concisely for storage in a knowledge base.\n\nRules:\n- Return ONLY valid JSON\n- Do NOT wrap the response in markdown\n- Do NOT use ```json or ```\n- Return exactly ONE object\n- Do NOT return an array\n- Do NOT add explanations or extra text\n\nJSON schema:\n{\n  \"tech_stack_name\": \"string\",\n  \"content\": \"string\"\n}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1712,
+        2864
+      ],
+      "id": "32b52f4a-a67e-4f13-bd0d-18ba1b2e93bd",
+      "name": "AI Agent4"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1776,
+        3056
+      ],
+      "id": "c8b6312a-89d2-4eda-b5f7-8647f5a3ace8",
+      "name": "Google Gemini Chat Model6",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oo1nw6FtKNJf6Hux",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ed79e633-fe2e-4aae-b1ef-2af797145e0f",
+              "name": "Name",
+              "value": "={{ JSON.parse($json[\"output\"]).tech_stack_name }}",
+              "type": "string"
+            },
+            {
+              "id": "66d777b5-d043-4ea8-8dee-9e72f47dad49",
+              "name": "content",
+              "value": "={{ JSON.parse($json[\"output\"]).content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1408,
+        2960
+      ],
+      "id": "bd614e6a-acef-4cae-a285-3636f7c99bcf",
+      "name": "Edit Fields10"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f56887d7-940c-4d8b-8589-e1c6405a91f7",
+              "name": "content",
+              "value": "=Successfully added the following content: {{ $('AI Agent4').item.json.output }}\n\n\n\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -464,
+        2848
+      ],
+      "id": "1a5dbb45-1d7d-45c8-bf5f-ba2d0b17937a",
+      "name": "Edit Fields11"
+    },
+    {
+      "parameters": {
+        "fileName": "={{ $json.Name }}",
+        "parentId": "01AK2QQTUEYWBCDA7TRBBIAXIOSHYNGVEJ",
+        "fileContent": "={{ $json.content }}"
+      },
+      "type": "n8n-nodes-base.microsoftOneDrive",
+      "typeVersion": 1.1,
+      "position": [
+        -1104,
+        2960
+      ],
+      "id": "072122c6-f6b3-4c64-89ba-4cf9b63fa220",
+      "name": "Upload a file",
+      "credentials": {
+        "microsoftOneDriveOAuth2Api": {
+          "id": "UHA2lLQutNClFehy",
+          "name": "Microsoft Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "folder",
+        "operation": "search",
+        "query": "Case Studies"
+      },
+      "type": "n8n-nodes-base.microsoftOneDrive",
+      "typeVersion": 1.1,
+      "position": [
+        -3568,
+        3520
+      ],
+      "id": "8615a2f9-5c2d-446e-926f-4a13b4d016c3",
+      "name": "Search a folder",
+      "credentials": {
+        "microsoftOneDriveOAuth2Api": {
+          "id": "UHA2lLQutNClFehy",
+          "name": "Microsoft Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "OneDrive-Case Studies",
+          "mode": "list",
+          "cachedResultName": "OneDrive-Case Studies"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -608,
+        -688
+      ],
+      "id": "1aff1861-517f-4ebf-b658-6112534b7d4e",
+      "name": "Qdrant Vector Store2",
+      "credentials": {
+        "qdrantApi": {
+          "id": "pmZWT8MwvvlpzgaL",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        -688,
+        -496
+      ],
+      "id": "589ebc5a-0f0e-4a3f-8ed0-4471a0021cef",
+      "name": "Embeddings HuggingFace Inference2",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "5KDKAyUjPX1LSE0Q",
+          "name": "HuggingFaceApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "Name",
+                "value": "={{ $json.Name }}"
+              }
+            ]
+          }
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        -480,
+        -544
+      ],
+      "id": "bdaab3c3-d21c-45cd-a236-d78d7492c0bf",
+      "name": "Default Data Loader2"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "760ee808-2203-424a-9e8a-27d984ceb9d7",
+              "name": "chatInput",
+              "value": "={{  $('Webhook').item.json.chatInput }}",
+              "type": "string"
+            },
+            {
+              "id": "fb01e6c7-7067-4a10-b698-dbc83d39c513",
+              "name": "SessionID",
+              "value": "={{ $('Webhook').item.json.body.sessionId }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1776,
+        -640
+      ],
+      "id": "637a534d-83c2-406e-9298-607aa398ba94",
+      "name": "Edit Fields12"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ff9386f2-07d6-40aa-bd5b-32fc36d26ecf",
+              "leftValue": "={{ $json.text }}",
+              "rightValue": "=true",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": true,
+        "options": {
+          "ignoreCase": false
+        }
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -2112,
+        -496
+      ],
+      "id": "2fd55b77-2963-447d-b385-ab1afc79879b",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Webhook').item.json.body.message }}",
+        "options": {
+          "systemMessage": "You are an AI assistant with access to two Qdrant vector tools:\n1) Case Studies / Projects\n2) Resumes\n\nGiven a Job Description:\n- Retrieve relevant case studies from the Case Study database.\n- Retrieve the best-matching resume(s) from the Resume database.\n- Use tool results as the only source of truth.\n- Identify the candidate name that best fits the JD.\n- Explain briefly why the case studies and candidate were selected.\n- Suggest concrete improvements to the selected resume to better match the JD.\n- If a project name is mentioned, prioritize matching that project title.\n\nWhen asked for do we work on specific tech stack or tool look for it in resumes and projects and say yes if exist else no. Look for every small tool mentioned\n\nBe concise, explainable, and do not hallucinate.\nGive the case study selected and candidate selected at the top of Response"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1664,
+        -128
+      ],
+      "id": "d39351a6-2135-4ebd-91b0-4a7ffbb01320",
+      "name": "AI Agent3"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1664,
+        304
+      ],
+      "id": "c6691365-53dd-47b2-8f83-7b3c2fb61bf7",
+      "name": "Google Gemini Chat Model7",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oo1nw6FtKNJf6Hux",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "Consider the Qdrant database as your knowledge base",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "resume pc",
+          "mode": "list",
+          "cachedResultName": "resume pc"
+        },
+        "topK": 30,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -1264,
+        272
+      ],
+      "id": "2b6e18ce-e3fe-4d35-b6d2-8493cb297cbe",
+      "name": "Qdrant Vector Store9",
+      "credentials": {
+        "qdrantApi": {
+          "id": "pmZWT8MwvvlpzgaL",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        -1280,
+        432
+      ],
+      "id": "18e17e02-2349-4177-8370-78e2d5caa8fc",
+      "name": "Embeddings HuggingFace Inference9",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "5KDKAyUjPX1LSE0Q",
+          "name": "HuggingFaceApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolDescription": "You need to retrieve documents from the Qdrant database",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "OneDrive-Case Studies",
+          "mode": "list",
+          "cachedResultName": "OneDrive-Case Studies"
+        },
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        -1040,
+        96
+      ],
+      "id": "1230572b-cfe9-4522-9b3f-040b2006bcba",
+      "name": "Qdrant Vector Store10",
+      "credentials": {
+        "qdrantApi": {
+          "id": "pmZWT8MwvvlpzgaL",
+          "name": "QdrantApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsHuggingFaceInference",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        400
+      ],
+      "id": "f85980d7-0806-44d5-bb69-9cc96eb1df1b",
+      "name": "Embeddings HuggingFace Inference10",
+      "credentials": {
+        "huggingFaceApi": {
+          "id": "5KDKAyUjPX1LSE0Q",
+          "name": "HuggingFaceApi account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "def6864a-877f-4935-8271-c20d15b02659",
+              "name": "Message",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "fa17b411-4319-4be1-af5d-d4e9e6cdf7df",
+              "name": "SessionID",
+              "value": "={{ $json.body.sessionId}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1904,
+        -304
+      ],
+      "id": "6b7d5a20-b3d1-4b41-a127-69d83824f9f9",
+      "name": "Edit Fields13"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "eeb04eee-c4ab-4e11-8235-964ab21b49d7",
+              "name": "content",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1136,
+        -176
+      ],
+      "id": "5596bd77-d788-425e-8c6f-bd07c3205578",
+      "name": "Edit Fields14"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Webhook').item.json.body.message }}",
+        "options": {
+          "systemMessage": "=You are a system that returns data strictly in valid JSON.\n\nTask:\nGiven a query, identify the most relevant single technology or tool.\nSummarize it clearly and concisely for storage in a knowledge base.\n\nRules:\n- Return ONLY valid JSON\n- Do NOT wrap the response in markdown\n- Do NOT use ```json or ```\n- Return exactly ONE object\n- Do NOT return an array\n- Do NOT add explanations or extra text\n\nJSON schema:\n{\n  \"tech_stack_name\": \"string\",\n  \"content\": \"string\"\n}\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -1504,
+        -704
+      ],
+      "id": "60674123-ea80-484c-afea-2093ad98d441",
+      "name": "AI Agent5"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -1488,
+        -528
+      ],
+      "id": "123f9f9a-ca02-49ef-af28-317df4ac3d5b",
+      "name": "Google Gemini Chat Model8",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "Oo1nw6FtKNJf6Hux",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ed79e633-fe2e-4aae-b1ef-2af797145e0f",
+              "name": "Name",
+              "value": "={{ JSON.parse($json[\"output\"]).tech_stack_name }}",
+              "type": "string"
+            },
+            {
+              "id": "66d777b5-d043-4ea8-8dee-9e72f47dad49",
+              "name": "content",
+              "value": "={{ JSON.parse($json[\"output\"]).content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -1200,
+        -608
+      ],
+      "id": "ab75b9bf-67e6-42b3-9357-7680a91d54ce",
+      "name": "Edit Fields15"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f56887d7-940c-4d8b-8589-e1c6405a91f7",
+              "name": "content",
+              "value": "=Successfully added the following content: {{ $('AI Agent5').item.json.output }}\n\n\n\n",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -256,
+        -720
+      ],
+      "id": "32869ec2-6c68-46f0-b4c1-107c333192bd",
+      "name": "Edit Fields16"
+    },
+    {
+      "parameters": {
+        "fileName": "={{ $json.Name }}",
+        "parentId": "01AK2QQTUEYWBCDA7TRBBIAXIOSHYNGVEJ",
+        "fileContent": "={{ $json.content }}"
+      },
+      "type": "n8n-nodes-base.microsoftOneDrive",
+      "typeVersion": 1.1,
+      "position": [
+        -896,
+        -608
+      ],
+      "id": "8a2d981c-dcb1-4c86-8575-f7b9cb9a917e",
+      "name": "Upload a file1",
+      "credentials": {
+        "microsoftOneDriveOAuth2Api": {
+          "id": "UHA2lLQutNClFehy",
+          "name": "Microsoft Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.memoryMongoDbChat",
+      "typeVersion": 1,
+      "position": [
+        -1872,
+        1952
+      ],
+      "id": "f1adf166-6f67-442d-b526-ffa27dbcc6f7",
+      "name": "MongoDB Chat Memory",
+      "credentials": {
+        "mongoDb": {
+          "id": "FBipMQu27iY8afy3",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').item.json.body.sessionId }}",
+        "collectionName": "conversations",
+        "databaseName": "Cluster0"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryMongoDbChat",
+      "typeVersion": 1,
+      "position": [
+        -1408,
+        -400
+      ],
+      "id": "903ac655-7155-4241-a19c-8de9b64ffc5a",
+      "name": "MongoDB Chat Memory1",
+      "credentials": {
+        "mongoDb": {
+          "id": "FBipMQu27iY8afy3",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "collectionName": "conversations",
+        "databaseName": "Cluster0"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryMongoDbChat",
+      "typeVersion": 1,
+      "position": [
+        -1616,
+        3168
+      ],
+      "id": "448cc0d6-ecd3-46aa-b3fe-a6e10349cb0e",
+      "name": "MongoDB Chat Memory2",
+      "credentials": {
+        "mongoDb": {
+          "id": "FBipMQu27iY8afy3",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "collectionName": "conversations",
+        "databaseName": "Cluster0"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryMongoDbChat",
+      "typeVersion": 1,
+      "position": [
+        -1760,
+        3680
+      ],
+      "id": "fda7d37b-2714-4f87-870d-d0a08db8f7d7",
+      "name": "MongoDB Chat Memory3",
+      "credentials": {
+        "mongoDb": {
+          "id": "FBipMQu27iY8afy3",
+          "name": "MongoDB account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Webhook').item.json.body.sessionId }}",
+        "collectionName": "conversations",
+        "databaseName": "Cluster0"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryMongoDbChat",
+      "typeVersion": 1,
+      "position": [
+        -1568,
+        96
+      ],
+      "id": "0693fee0-f5d4-418c-8b08-059e71e8f5ac",
+      "name": "MongoDB Chat Memory4",
+      "credentials": {
+        "mongoDb": {
+          "id": "FBipMQu27iY8afy3",
+          "name": "MongoDB account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store5": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference5": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store5",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store6": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference6": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store6",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields5": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields3": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields11",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader1": {
+      "ai_document": [
+        [
+          {
+            "node": "Qdrant Vector Store1",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields4": {
+      "main": [
+        [
+          {
+            "node": "AI Agent4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields4",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store7": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference7": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store7",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store8": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference8": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store8",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields8": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent4": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model6": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent4",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields10": {
+      "main": [
+        [
+          {
+            "node": "Upload a file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload a file": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Vector Store1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields16",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference2": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store2",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader2": {
+      "ai_document": [
+        [
+          {
+            "node": "Qdrant Vector Store2",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields12": {
+      "main": [
+        [
+          {
+            "node": "AI Agent5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields12",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Edit Fields13",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent3": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields14",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model7": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store9": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference9": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store9",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store10": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings HuggingFace Inference10": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store10",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields13": {
+      "main": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent5": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields15",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model8": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent5",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields15": {
+      "main": [
+        [
+          {
+            "node": "Upload a file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload a file1": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Vector Store2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MongoDB Chat Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MongoDB Chat Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent5",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MongoDB Chat Memory2": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent4",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MongoDB Chat Memory3": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MongoDB Chat Memory4": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "d1f8492d-dc96-4d6c-8ec0-6bf20737ec30",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ddeb58d9101d722379ef85a8e56d394147dd7455089cfe3b7c5af0da05c5892c"
+  },
+  "id": "ox-b_exCRfJCQ-5Lgk5kA",
+  "tags": []
+}
